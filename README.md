@@ -2,6 +2,8 @@
 
 Parsons-puzzle revision exams. Teachers build exams, students solve them by drag and drop, results are exportable as JSON.
 
+**Teacher manual (German): [Handbuch](https://mfreimueller.github.io/ParsonXam/handbuch/)**: how to use ParsonXam in class and how to set it up, with screenshots.
+
 - `SPEC.md` – what we are building and why
 - `tasks/plan.md`, `tasks/todo.md` – implementation plan and task list
 - `.claude/skills/create-puzzle-json/` – skill (format, rules, validator) for agents that write puzzle JSON files to import on the exam page
@@ -34,3 +36,7 @@ See `docs/deployment.md`. Server login, domain and sender address are configurat
 ## Workflow
 
 Trunk-based: one short-lived branch per task from `tasks/todo.md`, atomic commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`), merged into `main` when tests and lint pass.
+
+## Licence
+
+[PolyForm Noncommercial License 1.0.0](LICENSE). Noncommercial use, including use by schools and teachers, is allowed. Commercial use requires permission: contact the repository owner via their GitHub profile.
