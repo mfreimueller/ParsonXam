@@ -184,9 +184,17 @@ describe('migration 0006', () => {
     await db.unsafe('DROP TABLE puzzle_pieces');
     await db.unsafe('ALTER TABLE puzzles DROP COLUMN kind, DROP COLUMN template');
     await db.unsafe('ALTER TABLE exams DROP COLUMN review_after_submit');
+    await db.unsafe('DROP TABLE teacher_identities');
+    await db.unsafe('DROP TABLE auth_events');
+    await db.unsafe('ALTER TABLE teachers DROP COLUMN disabled_at');
     await db`DELETE FROM schema_migrations WHERE version >= 6`;
     await runMigrations(db);
     const rows = await db<{ kind: string; template: string | null }[]>`SELECT kind, template FROM puzzles WHERE id = ${p.id}`;
     expect(rows[0]).toEqual({ kind: 'lines', template: null });
+    // Migration 0009 backfills an email identity for every existing teacher.
+    const missing = await db<{ n: number }[]>`
+      SELECT COUNT(*) AS n FROM teachers t
+      WHERE NOT EXISTS (SELECT 1 FROM teacher_identities i WHERE i.teacher_id = t.id AND i.provider = 'email' AND i.subject = t.email)`;
+    expect(Number(missing[0]!.n)).toBe(0);
   });
 });

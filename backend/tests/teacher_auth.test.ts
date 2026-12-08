@@ -3,7 +3,7 @@ import { app } from '../src/app.js';
 import { setMailSender, type Mail } from '../src/lib/mailer.js';
 import { resetRateLimits } from '../src/lib/rate_limit.js';
 import { addTeacher } from '../src/lib/teachers.js';
-import { useTestDb } from './helpers.js';
+import { sessionCookie, teacherOrigin, tokenFromSetCookie, useTestDb } from './helpers.js';
 
 const t = useTestDb();
 let mails: Mail[] = [];
@@ -23,11 +23,14 @@ beforeEach(() => {
 const post = (path: string, body: unknown, token?: string) =>
   app.request(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Cookie: sessionCookie(token), Origin: teacherOrigin() } : {}),
+    },
     body: JSON.stringify(body),
   });
 const get = (path: string, token?: string) =>
-  app.request(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  app.request(path, { headers: token ? { Cookie: sessionCookie(token) } : {} });
 
 function linkToken(mail: Mail): string {
   const m = /token=([a-f0-9]+)/.exec(mail.text);
@@ -38,7 +41,7 @@ function linkToken(mail: Mail): string {
 async function signIn(): Promise<string> {
   await post('/api/teacher/auth/request-link', { email: 'michael@school.edu' });
   const res = await post('/api/teacher/auth/verify', { token: linkToken(mails[0]!) });
-  return ((await res.json()) as { token: string }).token;
+  return tokenFromSetCookie(res)!;
 }
 
 describe('POST /api/teacher/auth/request-link', () => {
@@ -55,7 +58,7 @@ describe('POST /api/teacher/auth/request-link', () => {
     expect(await known.json()).toEqual(await unknown.json());
     expect(mails).toHaveLength(1);
     expect(mails[0]!.to).toBe('michael@school.edu');
-    expect(mails[0]!.text).toContain('/auth/verify?token=');
+    expect(mails[0]!.text).toContain('/auth/verify#token=');
   });
 
   it('rejects malformed emails', async () => {
@@ -79,11 +82,12 @@ describe('POST /api/teacher/auth/verify', () => {
     await post('/api/teacher/auth/request-link', { email: 'michael@school.edu' });
     const res = await post('/api/teacher/auth/verify', { token: linkToken(mails[0]!) });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { token: string; expiresAt: string; teacher: { email: string } };
+    const body = (await res.json()) as { token?: string; expiresAt: string; teacher: { email: string } };
+    expect(body.token).toBeUndefined(); // the session lives in the cookie only
     expect(body.teacher.email).toBe('michael@school.edu');
     expect(new Date(body.expiresAt).getTime()).toBeGreaterThan(Date.now() + 29 * 86400_000);
 
-    const me = await get('/api/teacher/me', body.token);
+    const me = await get('/api/teacher/me', tokenFromSetCookie(res)!);
     expect(me.status).toBe(200);
     expect(await me.json()).toMatchObject({ teacher: { displayName: 'Michael Freimüller' } });
   });
@@ -123,7 +127,7 @@ describe('POST /api/teacher/auth/verify', () => {
 });
 
 describe('sessions', () => {
-  it('requires a Bearer token', async () => {
+  it('requires the session cookie', async () => {
     expect((await get('/api/teacher/me')).status).toBe(401);
     expect((await get('/api/teacher/me', 'garbage')).status).toBe(401);
   });
@@ -144,5 +148,75 @@ describe('sessions', () => {
     const token = await signIn();
     const rows = await t.current().db<{ n: number }[]>`SELECT COUNT(*) AS n FROM teacher_sessions WHERE token_hash = ${token}`;
     expect(Number(rows[0]!.n)).toBe(0);
+  });
+});
+
+describe('sign-in email language', () => {
+  const request = (body: Record<string, unknown>, path = '/api/teacher/auth/request-link') =>
+    post(path, { email: 'michael@school.edu', ...body });
+
+  it('is German by default, formal, with the one-time and 15 minute notice', async () => {
+    expect((await request({})).status).toBe(202);
+    const mail = mails[0]!;
+    expect(mail.subject).toBe('Ihr Anmeldelink für ParsonXam');
+    expect(mail.text).toContain('Guten Tag Michael Freimüller,');
+    expect(mail.text).toContain('Sie');
+    expect(mail.text).toContain('nur einmal');
+    expect(mail.text).toContain('15 Minuten');
+    expect(mail.html).toContain('15 Minuten');
+    expect(mail.text).toContain('/auth/verify#token=');
+    expect(linkToken(mail)).toMatch(/^[a-f0-9]+$/);
+  });
+
+  it('is English when the request asks for it, on both routes', async () => {
+    await request({ locale: 'en' });
+    await request({ locale: 'en' }, '/api/teacher/auth/email/request');
+    expect(mails).toHaveLength(2);
+    for (const mail of mails) {
+      expect(mail.subject).toBe('Your ParsonXam sign-in link');
+      expect(mail.text).toContain('Hi Michael Freimüller,');
+      expect(mail.text).toContain('15 minutes');
+      expect(mail.html).toContain('Sign in to ParsonXam');
+    }
+  });
+
+  it('is German when the request asks for German, even if the default is English', async () => {
+    const before = process.env.DEFAULT_LOCALE;
+    process.env.DEFAULT_LOCALE = 'en';
+    try {
+      await request({});
+      await request({ locale: 'de' });
+    } finally {
+      if (before === undefined) delete process.env.DEFAULT_LOCALE;
+      else process.env.DEFAULT_LOCALE = before;
+    }
+    expect(mails.map((m) => m.subject)).toEqual(['Your ParsonXam sign-in link', 'Ihr Anmeldelink für ParsonXam']);
+  });
+
+  it('rejects an unknown locale with VALIDATION and sends nothing', async () => {
+    for (const locale of ['fr', 'DE', '', null, 7]) {
+      const res = await request({ locale });
+      expect(res.status, String(locale)).toBe(400);
+      expect(await res.json()).toMatchObject({ error: 'VALIDATION' });
+    }
+    expect(mails).toHaveLength(0);
+  });
+
+  it('does not let the locale change the answer for unknown addresses', async () => {
+    const de = await post('/api/teacher/auth/request-link', { email: 'nobody@school.edu', locale: 'de' });
+    const en = await post('/api/teacher/auth/request-link', { email: 'nobody@school.edu', locale: 'en' });
+    expect(de.status).toBe(202);
+    expect(await de.json()).toEqual(await en.json());
+    expect(mails).toHaveLength(0);
+  });
+
+  it('escapes the display name in the HTML of both languages', async () => {
+    await addTeacher(t.current().db, 'evil@school.edu', '<b>Eve</b> & "Co"');
+    for (const locale of ['de', 'en']) await post('/api/teacher/auth/request-link', { email: 'evil@school.edu', locale });
+    expect(mails).toHaveLength(2);
+    for (const mail of mails) {
+      expect(mail.html).not.toContain('<b>');
+      expect(mail.html).toContain('&#60;b&#62;Eve&#60;/b&#62; &#38; &#34;Co&#34;');
+    }
   });
 });

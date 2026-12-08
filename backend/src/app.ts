@@ -1,4 +1,7 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { secureHeaders } from 'hono/secure-headers';
+import { config } from './config.js';
 import { AppError } from './errors.js';
 import { corsMiddleware } from './middleware/cors.js';
 import { health } from './routes/health.js';
@@ -11,7 +14,17 @@ import { teacherAuthRoutes } from './routes/teacher_auth.js';
 
 export const app = new Hono();
 
+// The student SPA is a different origin and reads API responses, so CORP must not block it;
+// CORS already decides who may read.
+app.use('*', secureHeaders({ crossOriginResourcePolicy: 'cross-origin' }));
 app.use('/api/*', corsMiddleware);
+// Real payloads are a few hundred KB at most (puzzle import), so cap well above that.
+app.use('/api/*', (c, next) =>
+  bodyLimit({
+    maxSize: config().maxBodyBytes, // read per request so tests can change it
+    onError: (c) => c.json({ error: 'PAYLOAD_TOO_LARGE', message: 'The request body is too large.' }, 413),
+  })(c, next)
+);
 
 app.route('/api/health', health);
 app.route('/api/student', student);

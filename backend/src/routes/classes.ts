@@ -82,7 +82,7 @@ classes.post('/:id/members', async (c) => {
   await requireOwner(db, c.get('teacher').id, id);
   const { email } = await parseJson(c, addMemberSchema);
 
-  const found = await db<{ id: number }[]>`SELECT id FROM teachers WHERE email = ${normaliseEmail(email)}`;
+  const found = await db<{ id: number }[]>`SELECT id FROM teachers WHERE email = ${normaliseEmail(email)} AND disabled_at IS NULL`;
   const teacher = found[0];
   if (!teacher) {
     throw new AppError(404, 'TEACHER_NOT_FOUND', 'No teacher account with this email. Ask the administrator to create one.');

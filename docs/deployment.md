@@ -91,6 +91,19 @@ SMTP_PORT=587
 SMTP_USER=<sender>
 SMTP_PASS=<mailbox password>
 SMTP_FROM=<sender>
+# Optional, defaults shown: proxies whose X-Forwarded-For entry is trusted, body cap, audit log retention
+TRUSTED_PROXY_HOPS=1
+MAX_BODY_BYTES=2097152
+AUTH_LOG_RETENTION_DAYS=180
+# Language of the sign-in email when the app does not send one (de or en). The teacher app sends its own choice
+DEFAULT_LOCALE=de
+# Sign-in methods (comma list of provider ids; unknown ids stop the server at startup). See docs/auth-providers.md
+AUTH_PROVIDERS=email
+# Teacher session cookie: Secure (and __Host- prefixed). Only set false for plain-http local development
+SESSION_COOKIE_SECURE=true
+# Accept `Authorization: Bearer` for teachers too. Only if the teacher app is served from a different
+# site than the API; leave false when both share the domain (the default Uberspace layout)
+AUTH_BEARER_FALLBACK=false
 ```
 
 `SMTP_HOST` is the host name of your Uberspace server (the same one you SSH into). Leaving it empty makes the backend print mails to its log instead of sending them, which is only for development.
@@ -143,6 +156,19 @@ ssh <user>@<host>
 cd ~/parsonxam-backend
 node --env-file=.env dist/scripts/add_teacher.js you@example.com "Your Name"
 ```
+
+To lock a teacher out (ends all their sessions at once) or let them back in:
+
+```bash
+node --env-file=.env dist/scripts/disable_teacher.js you@example.com
+node --env-file=.env dist/scripts/enable_teacher.js you@example.com
+```
+
+Teacher sessions are an httpOnly, `SameSite=Strict` cookie, so the teacher app and the API must share a site (the default layout: app at `/`, API at `/api`). State-changing requests are only accepted from `PUBLIC_TEACHER_URL` and `ALLOWED_ORIGINS`.
+
+**Upgrading from the localStorage sessions:** teachers signed in before this release (their token sat in the browser's localStorage) must sign in once more after the deploy. The old token is no longer accepted unless `AUTH_BEARER_FALLBACK=true`; the app deletes it from the browser on first load. Migration 0009 runs automatically at startup and gives every teacher an email identity.
+
+Sign-ins, sign-outs and these changes are recorded in the `auth_events` table (teacher id and IP only, kept `AUTH_LOG_RETENTION_DAYS` days).
 
 ## Verifying a deployment
 

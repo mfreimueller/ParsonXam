@@ -76,9 +76,14 @@ SPEC.md
 ## Data Model (MySQL, utf8mb4, UTC)
 
 ```
-teachers(id, email UNIQUE, display_name, created_at)
+teachers(id, email UNIQUE, display_name, created_at, disabled_at NULL)  -- disabled: no sign-in, sessions deleted (`npm run teacher:disable|enable -- <email>`)
 login_tokens(id, teacher_id, token_hash UNIQUE, expires_at, used_at)      -- 15 min, single use
-teacher_sessions(id, teacher_id, token_hash UNIQUE, expires_at)           -- 30 days, Bearer
+teacher_sessions(id, teacher_id, token_hash UNIQUE, expires_at)           -- 30 days, httpOnly cookie (Bearer only with AUTH_BEARER_FALLBACK)
+teacher_identities(id, teacher_id ON DELETE CASCADE, provider, subject, created_at, last_login_at NULL, UNIQUE(provider, subject))
+                                                                         -- how a teacher signs in; 'email' identity (subject = email) for everyone, others linked on first login
+auth_events(id, teacher_id NULL ON DELETE SET NULL, event, ip NULL, created_at)
+                                                                         -- audit: link_requested, login_success, login_failed, logout, teacher_disabled, teacher_enabled;
+                                                                         -- no emails or tokens; pruned after AUTH_LOG_RETENTION_DAYS (180). Expired login_tokens/sessions are pruned hourly by the sweeper.
 
 classes(id, name, term, created_at)
 class_members(class_id, teacher_id, role ENUM('owner','member'), added_at, PRIMARY KEY(class_id, teacher_id))
@@ -121,14 +126,19 @@ Notes:
 
 ## API
 
-All JSON. Errors: `{ "error": "<CODE>", "message": "..." }`. Teacher routes need `Authorization: Bearer <teacher session>`, student routes `Bearer <attempt token>`.
+All JSON. Errors: `{ "error": "<CODE>", "message": "..." }`. The codes are stable and the messages are English; the student and teacher apps localise (German and English) by `error` code and only show the server message for a code they do not know. The sign-in email is the one text the server localises itself: the email-link request routes take an optional `locale` (`de` | `en`, default `DEFAULT_LOCALE`, itself `de`), which only picks the wording. Teacher routes need the session cookie (or `Bearer` when `AUTH_BEARER_FALLBACK=true`), student routes `Bearer <attempt token>`.
 
 ### Teacher auth
+
+Sign-in goes through pluggable providers (`src/auth/`, `AUTH_PROVIDERS`, default `email`; see `docs/auth-providers.md`). A provider only proves an identity `{provider, subject, email, emailVerified}`; `resolveTeacher` maps it to a teacher (link by verified email, or auto-create under an explicit per-provider policy; disabled teachers always refused) and the core issues the session. The session is an httpOnly, `SameSite=Strict`, `Path=/` cookie (`__Host-parsonxam_session`, `Secure` unless `SESSION_COOKIE_SECURE=false`), 30 days. With a cookie, state-changing requests need an `Origin` in `ALLOWED_ORIGINS` or the `PUBLIC_TEACHER_URL` origin (`403 CROSS_SITE_REQUEST`); Bearer requests are exempt. `Authorization: Bearer` is accepted only with `AUTH_BEARER_FALLBACK=true` (then verify also returns `token`).
+
 | Route | Notes |
 |---|---|
-| `POST /api/teacher/auth/request-link {email}` | Always `202`, never reveals whether the email exists. Rate limit 5 per 15 min per email and per IP. Mails `https://parsonxam.mfreimueller.com/auth/verify?token=...` |
-| `POST /api/teacher/auth/verify {token}` | Single use, 15 min. Returns `{ token, expiresAt, teacher }`. `LINK_EXPIRED` / `LINK_INVALID` |
-| `POST /api/teacher/auth/logout`, `GET /api/teacher/me` | |
+| `GET /api/teacher/auth/providers` | `[{ id, kind, label }]` for the login page |
+| `POST /api/teacher/auth/:provider/request {email}` (alias `/auth/request-link`) | Email-link providers. Always `202`, never reveals whether the email exists. Rate limit 5 per 15 min per email and per IP. Mails `https://parsonxam.mfreimueller.com/auth/verify#token=...` (fragment, so the token never reaches server logs or Referer; the page also accepts the older `?token=`). Disabled teachers get the same `202` and no mail |
+| `POST /api/teacher/auth/:provider/verify {token}` (alias `/auth/verify`) | Single use, 15 min. Sets the session cookie, returns `{ expiresAt, teacher }` (plus `token` with the Bearer fallback). `LINK_EXPIRED` / `LINK_INVALID` (also for disabled teachers) |
+| `GET /api/teacher/auth/:provider/start`, `GET .../callback` | Redirect providers (OIDC/SAML, none shipped yet). `state` bound to a 10 min httpOnly `SameSite=Lax` cookie; callback sets the session cookie and redirects to the teacher app, failures to `/login?error=<CODE>` (`NOT_REGISTERED`, `ACCOUNT_DISABLED`, `LOGIN_FAILED`) |
+| `POST /api/teacher/auth/logout`, `GET /api/teacher/me` | Logout deletes the session and clears the cookie |
 
 ### Teacher content (membership checked on every route, see Data Model notes)
 | Route | Notes |
@@ -176,10 +186,11 @@ Only the teacher routes and the "exam over" branch ever return `solution_positio
 
 ## Cross-cutting rules
 
-- **CORS**: allow exactly `https://mfreimueller.github.io` and `https://parsonxam.mfreimueller.com`; in development also `http://localhost:5173` and `:5174`. No cookies; Bearer tokens only.
+- **CORS**: allow exactly `https://mfreimueller.github.io` and `https://parsonxam.mfreimueller.com`; in development also `http://localhost:5173` and `:5174`. Credentials allowed (`Access-Control-Allow-Credentials`) for those origins only. The teacher session is a cookie; the student attempt token stays a Bearer token.
 - **Tokens**: random 32 bytes, only the SHA-256 hash is stored (moku's `token.ts` / `hash.ts`). The student token is kept in `localStorage` so a tab close or tablet reboot mid-exam does not lose the attempt. It is cleared when the exam is over and the review has been shown.
 - **Validation**: every body parsed with `zod`; autosave checks piece ids belong to the puzzle, no duplicates, `indent` 0–6.
-- **Rate limiting**: in-memory (one Node process); client IP from `X-Forwarded-For` as set by Uberspace's proxy.
+- **Rate limiting**: in-memory (one Node process); client IP is the `X-Forwarded-For` entry `TRUSTED_PROXY_HOPS` (default 1) from the right, i.e. the one Uberspace's proxy appended; the client-controlled left side is ignored. Missing or too short header falls back to the socket address.
+- **Request hardening**: `/api/*` bodies are capped at `MAX_BODY_BYTES` (default 2 MiB, `413 PAYLOAD_TOO_LARGE`); `secureHeaders` on every response (CORP `cross-origin` so the GitHub Pages student app can read API responses).
 - **Mail**: `nodemailer` over SMTP with an Uberspace mailbox; config through `SMTP_*` env vars (`SMTP_FROM=noreply@mfreimueller.com`; create the mailbox with `uberspace mail user add noreply` and make sure the domain is added to Uberspace mail). The link email is plain text plus HTML, subject "Your ParsonXam sign-in link".
 - **Logging**: one line per request (method, path, status, ms), no tokens or student answers.
 
