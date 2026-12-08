@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
-	import { api, ApiError } from '#lib/api.js';
+	import { api } from '#lib/api.js';
+	import { errorMessage } from '#lib/errors.js';
+	import { t } from '#lib/i18n.svelte.js';
 	import type { ClassView } from '#lib/types.js';
 	import Button from './Button.svelte';
 	import Dialog from './Dialog.svelte';
@@ -32,7 +34,7 @@
 			await invalidateAll();
 			open = false;
 		} catch (err) {
-			error = err instanceof ApiError && err.code === 'VALIDATION' ? 'Please enter a class name.' : (err as Error).message;
+			error = (err as { code?: string }).code === 'VALIDATION' ? t('classes.nameRequired') : errorMessage(err);
 		} finally {
 			busy = false;
 		}
@@ -49,32 +51,30 @@
 			open = false;
 			await goto('/classes');
 		} catch (err) {
-			error = (err as Error).message;
+			error = errorMessage(err);
 			busy = false;
 		}
 	}
 </script>
 
-<Dialog bind:open title="Class settings" width={440}>
+<Dialog bind:open title={t('settings.title')} width={440}>
 	<form onsubmit={save} novalidate>
-		<TextField label="Class name" bind:value={name} required />
-		<TextField label="Term (optional)" bind:value={term} />
+		<TextField label={t('classes.name')} bind:value={name} required />
+		<TextField label={t('classes.term')} bind:value={term} />
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		<div class="buttons">
-			<Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
-			<Button type="submit" loading={busy}>Save</Button>
+			<Button variant="secondary" onclick={() => (open = false)}>{t('common.cancel')}</Button>
+			<Button type="submit" loading={busy}>{t('common.save')}</Button>
 		</div>
 	</form>
 	<div class="danger">
 		<div>
-			<strong>Delete this class</strong>
+			<strong>{t('settings.deleteTitle')}</strong>
 			<p>
-				{confirmDelete
-					? 'This removes the class and all of its exams and results for every teacher. This cannot be undone.'
-					: 'Remove the class for every teacher in it.'}
+				{confirmDelete ? t('settings.deleteWarning') : t('settings.deleteText')}
 			</p>
 		</div>
-		<Button variant="danger" disabled={busy} onclick={remove}>{confirmDelete ? 'Yes, delete' : 'Delete class'}</Button>
+		<Button variant="danger" disabled={busy} onclick={remove}>{confirmDelete ? t('settings.deleteConfirm') : t('settings.delete')}</Button>
 	</div>
 </Dialog>
 

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
-	import { api, ApiError } from '#lib/api.js';
+	import { api } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
+	import { errorMessage } from '#lib/errors.js';
+	import { t } from '#lib/i18n.svelte.js';
 	import type { ClassView } from '#lib/types.js';
 	import Avatar from './Avatar.svelte';
 	import Badge from './Badge.svelte';
@@ -34,7 +36,7 @@
 			email = '';
 			await invalidateAll();
 		} catch (err) {
-			error = err instanceof ApiError && err.code === 'VALIDATION' ? 'Please enter a valid email address.' : (err as Error).message;
+			error = (err as { code?: string }).code === 'VALIDATION' ? t('teachers.invalidEmail') : errorMessage(err);
 		} finally {
 			busy = false;
 		}
@@ -47,7 +49,7 @@
 			await api(`/teacher/classes/${cls.id}/members/${teacherId}`, { method: 'DELETE' });
 			await invalidateAll();
 		} catch (err) {
-			error = (err as Error).message;
+			error = errorMessage(err);
 		} finally {
 			busy = false;
 		}
@@ -64,16 +66,16 @@
 			open = false;
 			await goto('/classes');
 		} catch (err) {
-			error = (err as Error).message;
+			error = errorMessage(err);
 			busy = false;
 		}
 	}
 </script>
 
-<Dialog bind:open title="Teachers in {cls.name}" width={560}>
+<Dialog bind:open title={t('teachers.title', { name: cls.name })} width={560}>
 	<p class="intro">
-		Everyone here can create, edit and run exams and see the results.
-		{#if isOwner}Only you, as the owner, can add or remove teachers and delete the class.{:else}Only the owner can add or remove teachers.{/if}
+		{t('teachers.introAll')}
+		{isOwner ? t('teachers.introOwner') : t('teachers.introMember')}
 	</p>
 
 	<ul class="members">
@@ -81,13 +83,13 @@
 			<li>
 				<Avatar name={m.displayName} id={m.teacherId} size={32} />
 				<div class="who">
-					<strong>{m.displayName}{m.teacherId === auth.teacher?.id ? ' (you)' : ''}</strong>
+					<strong>{m.displayName}{m.teacherId === auth.teacher?.id ? t('teachers.you') : ''}</strong>
 					<span>{m.email}</span>
 				</div>
-				<Badge tone={m.role === 'owner' ? 'primary' : 'neutral'}>{m.role === 'owner' ? 'Owner' : 'Member'}</Badge>
+				<Badge tone={m.role === 'owner' ? 'primary' : 'neutral'}>{m.role === 'owner' ? t('teachers.owner') : t('teachers.member')}</Badge>
 				<div class="slot">
 					{#if isOwner && m.role !== 'owner'}
-						<Button variant="danger" disabled={busy} onclick={() => remove(m.teacherId)}>Remove</Button>
+						<Button variant="danger" disabled={busy} onclick={() => remove(m.teacherId)}>{t('teachers.remove')}</Button>
 					{/if}
 				</div>
 			</li>
@@ -96,19 +98,19 @@
 
 	{#if isOwner}
 		<form onsubmit={add} novalidate>
-			<div class="grow"><TextField label="Add a teacher by email" type="email" bind:value={email} placeholder="colleague@school.edu" /></div>
-			<Button type="submit" loading={busy}>Add teacher</Button>
+			<div class="grow"><TextField label={t('teachers.addLabel')} type="email" bind:value={email} placeholder={t('teachers.addPlaceholder')} /></div>
+			<Button type="submit" loading={busy}>{t('teachers.add')}</Button>
 		</form>
-		<p class="hint">The teacher needs a ParsonXam account already. Ask the administrator if they don’t have one.</p>
+		<p class="hint">{t('teachers.hint')}</p>
 	{/if}
 
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 
 	<div class="footer">
 		{#if !isOwner}
-			<Button variant="danger" disabled={busy} onclick={leave}>{confirmLeave ? 'Click again to leave' : 'Leave class'}</Button>
+			<Button variant="danger" disabled={busy} onclick={leave}>{confirmLeave ? t('teachers.leaveConfirm') : t('teachers.leave')}</Button>
 		{/if}
-		<Button variant="secondary" onclick={() => (open = false)}>Done</Button>
+		<Button variant="secondary" onclick={() => (open = false)}>{t('common.done')}</Button>
 	</div>
 </Dialog>
 

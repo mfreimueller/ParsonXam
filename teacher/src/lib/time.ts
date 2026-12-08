@@ -1,3 +1,5 @@
+import { getLocale, t, type Locale } from './i18n.svelte.js';
+
 // Teachers think in school time. The server stores UTC; these helpers convert at the edge.
 export const SCHOOL_TZ = 'Europe/Vienna';
 
@@ -41,31 +43,33 @@ export function fromLocalInput(value: string, timeZone = SCHOOL_TZ): string | nu
 	return new Date(guess).toISOString();
 }
 
-/** "Fri 17 Oct, 12:00" */
-export function formatDateTime(iso: string | null, timeZone = SCHOOL_TZ): string {
-	if (!iso) return 'Not set';
+const INTL_LOCALE: Record<Locale, string> = { en: 'en-GB', de: 'de-AT' };
+
+/** "Sat 17 Oct, 12:00" / "Sa. 17. Okt., 12:00", in the current language. */
+export function formatDateTime(iso: string | null, timeZone = SCHOOL_TZ, locale: Locale = getLocale()): string {
+	if (!iso) return t('time.notSet');
 	const d = new Date(iso);
-	const day = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: '2-digit', month: 'short' }).format(d);
-	const time = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+	const tag = INTL_LOCALE[locale];
+	const day = new Intl.DateTimeFormat(tag, { timeZone, weekday: 'short', day: '2-digit', month: 'short' }).format(d);
+	const time = new Intl.DateTimeFormat(tag, { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
 	return `${day.replace(',', '')}, ${time}`;
 }
 
 export function formatMinutes(seconds: number): string {
-	const m = Math.round(seconds / 60);
-	return `${m} min`;
+	return t('time.minutes', { m: Math.round(seconds / 60) });
 }
 
 /** "11:42" */
-export function formatClock(iso: string | null, timeZone = SCHOOL_TZ): string {
-	if (!iso) return '–';
-	return new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+export function formatClock(iso: string | null, timeZone = SCHOOL_TZ, locale: Locale = getLocale()): string {
+	if (!iso) return t('time.dash');
+	return new Intl.DateTimeFormat(INTL_LOCALE[locale], { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 }
 
 /** "8 min 12 s", "45 s" */
 export function formatDuration(fromIso: string | null, toIso: string | null): string {
-	if (!fromIso || !toIso) return '–';
+	if (!fromIso || !toIso) return t('time.dash');
 	const total = Math.max(0, Math.round((new Date(toIso).getTime() - new Date(fromIso).getTime()) / 1000));
 	const m = Math.floor(total / 60);
 	const s = total % 60;
-	return m === 0 ? `${s} s` : `${m} min ${s} s`;
+	return m === 0 ? t('time.seconds', { s }) : t('time.minutesSeconds', { m, s });
 }

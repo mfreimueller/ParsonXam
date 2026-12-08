@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { tick, untrack } from 'svelte';
-	import { api, ApiError } from '#lib/api.js';
+	import { api } from '#lib/api.js';
 	import { parsePastedCode } from '#lib/code_paste.js';
+	import { errorMessage, validationDetail } from '#lib/errors.js';
+	import { t } from '#lib/i18n.svelte.js';
 	import { shuffled } from '#lib/shuffle.js';
 	import type { ClassView, ExamView, PuzzleKind, PuzzleView } from '#lib/types.js';
 	import Button from './Button.svelte';
@@ -51,7 +53,7 @@
 	const dirty = $derived(snapshot() !== baseline);
 
 	beforeNavigate((nav) => {
-		if (dirty && !saving && !confirm('You have unsaved changes. Leave without saving?')) nav.cancel();
+		if (dirty && !saving && !confirm(t('editor.unsaved'))) nav.cancel();
 	});
 
 	const blank = (r: Row) => r.code.trim() === '';
@@ -124,7 +126,7 @@
 	async function save() {
 		error = null;
 		if (title.trim() === '') {
-			error = 'Please give the puzzle a title.';
+			error = t('editor.titleRequired');
 			return;
 		}
 		saving = true;
@@ -161,7 +163,7 @@
 				await goto(`/exams/${exam.id}`);
 			}
 		} catch (err) {
-			error = err instanceof ApiError ? err.message.replace(/^[a-zA-Z.\[\]0-9]+: /, '') : 'Something went wrong.';
+			error = validationDetail(err) ?? errorMessage(err);
 		} finally {
 			saving = false;
 		}
@@ -169,17 +171,17 @@
 </script>
 
 <PageHeader
-	title={puzzle ? puzzle.title || 'Puzzle' : 'New puzzle'}
+	title={puzzle ? puzzle.title || t('common.puzzle') : t('editor.newTitle')}
 	crumbs={[
-		{ label: 'Classes', href: '/classes' },
+		{ label: t('nav.classes'), href: '/classes' },
 		{ label: cls.name, href: `/classes/${cls.id}` },
 		{ label: exam.title, href: `/exams/${exam.id}` },
-		{ label: puzzle ? 'Edit puzzle' : 'New puzzle' }
+		{ label: puzzle ? t('editor.editCrumb') : t('editor.newTitle') }
 	]}
 >
 	{#snippet actions()}
-		<Button variant="secondary" href="/exams/{exam.id}">{dirty ? 'Cancel' : 'Back'}</Button>
-		<Button loading={saving} onclick={save}>{saved ? 'Saved ✓' : 'Save puzzle'}</Button>
+		<Button variant="secondary" href="/exams/{exam.id}">{dirty ? t('common.cancel') : t('common.back')}</Button>
+		<Button loading={saving} onclick={save}>{saved ? t('editor.saved') : t('editor.save')}</Button>
 	{/snippet}
 </PageHeader>
 
@@ -193,8 +195,8 @@
 				<input
 					class="code"
 					data-row={row.key}
-					aria-label="{herring ? 'Red herring' : 'Line'} {i + 1}"
-					placeholder={herring ? 'A line that looks right but does not belong' : 'Type a line of code'}
+					aria-label="{herring ? t('editor.herring') : t('editor.line')} {i + 1}"
+					placeholder={herring ? t('editor.herringPlaceholder') : t('editor.linePlaceholder')}
 					spellcheck="false"
 					autocomplete="off"
 					style:padding-left="{12 + row.indent * 20}px"
@@ -203,18 +205,18 @@
 					onpaste={(e) => onPaste(e, list, i)}
 				/>
 				<div class="tools">
-					<button class="tool" aria-label="Move up" disabled={i === 0} onclick={() => move(list, i, -1)}>↑</button>
-					<button class="tool" aria-label="Move down" disabled={i === list.length - 1} onclick={() => move(list, i, 1)}>↓</button>
-					<button class="tool" aria-label="Indent less" disabled={row.indent === 0} onclick={() => shift(row, -1)}>⇤</button>
-					<button class="tool" aria-label="Indent more" disabled={row.indent === 6} onclick={() => shift(row, 1)}>⇥</button>
+					<button class="tool" aria-label={t('editor.moveUp')} disabled={i === 0} onclick={() => move(list, i, -1)}>↑</button>
+					<button class="tool" aria-label={t('editor.moveDown')} disabled={i === list.length - 1} onclick={() => move(list, i, 1)}>↓</button>
+					<button class="tool" aria-label={t('editor.indentLess')} disabled={row.indent === 0} onclick={() => shift(row, -1)}>⇤</button>
+					<button class="tool" aria-label={t('editor.indentMore')} disabled={row.indent === 6} onclick={() => shift(row, 1)}>⇥</button>
 					<button
 						class="tool wide"
-						aria-label={herring ? 'Move to solution' : 'Make red herring'}
-						title={herring ? 'This line belongs in the solution' : 'This line does not belong'}
+						aria-label={herring ? t('editor.toSolutionLabel') : t('editor.toHerringLabel')}
+						title={herring ? t('editor.toSolutionTitle') : t('editor.toHerringTitle')}
 						onclick={() => (herring ? transfer(herrings, solution, i) : transfer(solution, herrings, i))}
-						>{herring ? '→ Solution' : '→ Herring'}</button
+						>{herring ? t('editor.toSolution') : t('editor.toHerring')}</button
 					>
-					<button class="tool del" aria-label="Delete line" onclick={() => remove(list, i)}>×</button>
+					<button class="tool del" aria-label={t('editor.deleteLine')} onclick={() => remove(list, i)}>×</button>
 				</div>
 			</li>
 		{/each}
@@ -223,53 +225,51 @@
 
 <div class="layout" class:single={kind === 'template'}>
 	<div class="main">
-		<Section title="Kind of puzzle" subtitle="Line puzzles reorder whole lines. Code templates have fixed code with gaps that students fill with pieces, for any language.">
-			<div class="kinds" role="radiogroup" aria-label="Kind of puzzle">
-				<button type="button" role="radio" aria-checked={kind === 'lines'} class:on={kind === 'lines'} onclick={() => (kind = 'lines')}>Line puzzle</button>
-				<button type="button" role="radio" aria-checked={kind === 'template'} class:on={kind === 'template'} onclick={() => (kind = 'template')}>Code template</button>
+		<Section title={t('editor.kind')} subtitle={t('editor.kindSubtitle')}>
+			<div class="kinds" role="radiogroup" aria-label={t('editor.kind')}>
+				<button type="button" role="radio" aria-checked={kind === 'lines'} class:on={kind === 'lines'} onclick={() => (kind = 'lines')}>{t('editor.kindLines')}</button>
+				<button type="button" role="radio" aria-checked={kind === 'template'} class:on={kind === 'template'} onclick={() => (kind = 'template')}>{t('editor.kindTemplate')}</button>
 			</div>
 		</Section>
 
-		<Section title="Task">
-			<TextField label="Puzzle title" bind:value={title} placeholder="Sum of 1 to N with a for loop" />
-			<TextArea label="Task description" bind:value={description} placeholder="Read n and print the sum of all numbers from 1 to n." />
+		<Section title={t('editor.task')}>
+			<TextField label={t('editor.puzzleTitle')} bind:value={title} placeholder={t('editor.titlePlaceholder')} />
+			<TextArea label={t('editor.description')} bind:value={description} placeholder={t('editor.descriptionPlaceholder')} />
 		</Section>
 
 		{#if kind === 'lines'}
 		<Section
-			title="Solution (correct order)"
-			subtitle="Type each line and set its indentation. Students must rebuild exactly this order. Paste a whole program to split it into lines."
+			title={t('editor.solution')}
+			subtitle={t('editor.solutionSubtitle')}
 		>
 			{@render rowList(solution, false)}
-			<div><Button variant="secondary" onclick={() => addRow(solution, solution.length - 1)}>+ Add line</Button></div>
-			{#if filled.length < 2}<p class="hint">A puzzle needs at least two lines before the exam can be published.</p>{/if}
+			<div><Button variant="secondary" onclick={() => addRow(solution, solution.length - 1)}>{t('editor.addLine')}</Button></div>
+			{#if filled.length < 2}<p class="hint">{t('editor.needTwo')}</p>{/if}
 		</Section>
 
-		<Section title="Red herrings" subtitle="Extra lines that look plausible but do not belong. They are mixed in with the real pieces.">
+		<Section title={t('editor.herrings')} subtitle={t('editor.herringsSubtitle')}>
 			{@render rowList(herrings, true)}
-			<div><Button variant="secondary" onclick={() => addRow(herrings, herrings.length - 1)}>+ Add red herring</Button></div>
+			<div><Button variant="secondary" onclick={() => addRow(herrings, herrings.length - 1)}>{t('editor.addHerring')}</Button></div>
 		</Section>
 		{/if}
 	</div>
 
 	{#if kind === 'lines'}
 	<aside>
-		<Section title="Student preview" subtitle="Pieces are shuffled for each student. Red herrings look identical.">
-			<ul class="preview" aria-label="Preview of the shuffled pieces">
+		<Section title={t('editor.preview')} subtitle={t('editor.previewSubtitle')}>
+			<ul class="preview" aria-label={t('editor.previewLabel')}>
 				{#each preview as p (p.key)}
 					<li style:padding-left="{12 + (exam.studentsIndent ? 0 : p.indent) * 16}px"><span aria-hidden="true">⠿</span> {p.code}</li>
 				{:else}
-					<li class="empty">Add some lines to see the pieces.</li>
+					<li class="empty">{t('editor.previewEmpty')}</li>
 				{/each}
 			</ul>
 			<div class="meta">
-				<span>{preview.length} pieces · {filled.length} needed</span>
-				<button class="link" onclick={() => (seed += 1)}>Shuffle again</button>
+				<span>{t('editor.previewMeta', { n: preview.length, needed: filled.length })}</span>
+				<button class="link" onclick={() => (seed += 1)}>{t('editor.shuffle')}</button>
 			</div>
 			<p class="note">
-				{exam.studentsIndent
-					? 'Students indent lines themselves (exam setting), so pieces are shown without indentation.'
-					: 'Indentation is pre-set for students. Change this in the exam settings.'}
+				{exam.studentsIndent ? t('editor.indentByStudents') : t('editor.indentPreset')}
 			</p>
 		</Section>
 	</aside>

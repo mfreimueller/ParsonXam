@@ -1,61 +1,33 @@
-
-const KEY = 'parsonxam.teacher.session';
-
 export interface Teacher {
 	id: number;
 	email: string;
 	displayName: string;
 }
 
-interface Stored {
-	token: string;
-	expiresAt: string;
-	teacher: Teacher;
-}
-
+// The session itself is an httpOnly cookie. Only the non-secret profile lives here, in memory;
+// the (app) layout asks the server who is signed in on every page load.
 class Auth {
-	token = $state<string | null>(null);
 	teacher = $state<Teacher | null>(null);
 
 	constructor() {
-		if (typeof localStorage === 'undefined') return;
+		// Earlier versions kept the session token here. Remove that leftover.
 		try {
-			const raw = localStorage.getItem(KEY);
-			if (!raw) return;
-			const s = JSON.parse(raw) as Stored;
-			if (new Date(s.expiresAt) > new Date()) {
-				this.token = s.token;
-				this.teacher = s.teacher;
-			} else {
-				localStorage.removeItem(KEY);
-			}
+			localStorage.removeItem('parsonxam.teacher.session');
 		} catch {
-			// Storage blocked or corrupted: behave as signed out.
+			// Storage blocked: nothing to remove.
 		}
 	}
 
 	get signedIn(): boolean {
-		return this.token !== null;
+		return this.teacher !== null;
 	}
 
-	set(s: Stored): void {
-		this.token = s.token;
-		this.teacher = s.teacher;
-		try {
-			localStorage.setItem(KEY, JSON.stringify(s));
-		} catch {
-			// Session lasts until reload only.
-		}
+	set(teacher: Teacher): void {
+		this.teacher = teacher;
 	}
 
 	clear(): void {
-		this.token = null;
 		this.teacher = null;
-		try {
-			localStorage.removeItem(KEY);
-		} catch {
-			// ignore
-		}
 	}
 }
 

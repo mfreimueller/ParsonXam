@@ -2,62 +2,69 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { api, ApiError } from '#lib/api.js';
+	import { api } from '#lib/api.js';
 	import { auth, type Teacher } from '#lib/auth.svelte.js';
 	import Button from '#lib/components/Button.svelte';
+	import { errorMessage as messageFor } from '#lib/errors.js';
+	import { t } from '#lib/i18n.svelte.js';
 
 	let phase = $state<'checking' | 'expired' | 'invalid' | 'error'>('checking');
-	let errorMessage = $state('');
+	let failure = $state<unknown>(null);
 
 	onMount(async () => {
-		const token = page.url.searchParams.get('token');
+		// New links carry the token in the fragment (never sent to servers); links mailed earlier use ?token=.
+		const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+		const token = hash.get('token') ?? page.url.searchParams.get('token');
+		// Drop it from the address bar and history right away.
+		history.replaceState(history.state, '', window.location.pathname);
 		if (!token) {
 			phase = 'invalid';
 			return;
 		}
 		try {
-			const res = await api<{ token: string; expiresAt: string; teacher: Teacher }>('/teacher/auth/verify', {
+			const res = await api<{ expiresAt: string; teacher: Teacher }>('/teacher/auth/verify', {
 				method: 'POST',
 				body: { token },
 				auth: false
 			});
-			auth.set(res);
+			auth.set(res.teacher);
 			await goto('/classes', { replaceState: true });
 		} catch (err) {
-			if (err instanceof ApiError && err.code === 'LINK_EXPIRED') phase = 'expired';
-			else if (err instanceof ApiError && err.code === 'LINK_INVALID') phase = 'invalid';
+			const code = (err as { code?: string }).code;
+			if (code === 'LINK_EXPIRED') phase = 'expired';
+			else if (code === 'LINK_INVALID') phase = 'invalid';
 			else {
 				phase = 'error';
-				errorMessage = err instanceof ApiError ? err.message : 'Something went wrong.';
+				failure = err;
 			}
 		}
 	});
 </script>
 
-<svelte:head><title>Signing in · ParsonXam</title></svelte:head>
+<svelte:head><title>{t('auth.verify.title')} · {t('app.name')}</title></svelte:head>
 
 {#if phase === 'checking'}
-	<p class="checking" role="status">Signing you in…</p>
+	<p class="checking" role="status">{t('auth.verify.checking')}</p>
 {:else if phase === 'expired'}
 	<div class="icon warn" aria-hidden="true">⏲</div>
 	<div class="head">
-		<h1>This link has expired</h1>
-		<p>Sign-in links can be used once and are valid for 15 minutes. Request a new one to continue.</p>
+		<h1>{t('auth.verify.expiredTitle')}</h1>
+		<p>{t('auth.verify.expiredText')}</p>
 	</div>
-	<Button block href="/login">Send a new link</Button>
+	<Button block href="/login">{t('auth.verify.newLink')}</Button>
 {:else if phase === 'invalid'}
 	<div class="icon warn" aria-hidden="true">⏲</div>
 	<div class="head">
-		<h1>This link doesn’t work</h1>
-		<p>It was already used or is not valid. Request a new one to continue.</p>
+		<h1>{t('auth.verify.invalidTitle')}</h1>
+		<p>{t('auth.verify.invalidText')}</p>
 	</div>
-	<Button block href="/login">Send a new link</Button>
+	<Button block href="/login">{t('auth.verify.newLink')}</Button>
 {:else}
 	<div class="head">
-		<h1>We couldn’t sign you in</h1>
-		<p>{errorMessage}</p>
+		<h1>{t('auth.verify.failedTitle')}</h1>
+		<p>{messageFor(failure)}</p>
 	</div>
-	<Button block href="/login">Back to sign in</Button>
+	<Button block href="/login">{t('auth.verify.backToLogin')}</Button>
 {/if}
 
 <style>

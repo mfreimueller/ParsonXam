@@ -5,6 +5,8 @@
 	import Button from '#lib/components/Button.svelte';
 	import ClassSettingsDialog from '#lib/components/ClassSettingsDialog.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
+	import { errorMessage } from '#lib/errors.js';
+	import { t } from '#lib/i18n.svelte.js';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import TeachersDialog from '#lib/components/TeachersDialog.svelte';
@@ -31,54 +33,54 @@
 			creating = false;
 			await goto(`/exams/${res.exam.id}`);
 		} catch (err) {
-			error = (err as Error).message.includes('title') ? 'Please enter a title.' : (err as Error).message;
+			error = (err as { code?: string }).code === 'VALIDATION' ? t('class.examTitleRequired') : errorMessage(err);
 		} finally {
 			saving = false;
 		}
 	}
 </script>
 
-<svelte:head><title>{cls.name} · ParsonXam</title></svelte:head>
+<svelte:head><title>{cls.name} · {t('app.name')}</title></svelte:head>
 
 <PageHeader
 	title={cls.name}
-	subtitle={[cls.term, `${cls.members.length} ${cls.members.length === 1 ? 'teacher' : 'teachers'}`].filter(Boolean).join(' · ')}
-	crumbs={[{ label: 'Classes', href: '/classes' }, { label: cls.name }]}
+	subtitle={[cls.term, cls.members.length === 1 ? t('class.teacherCountOne') : t('class.teacherCountMany', { n: cls.members.length })].filter(Boolean).join(' · ')}
+	crumbs={[{ label: t('nav.classes'), href: '/classes' }, { label: cls.name }]}
 >
 	{#snippet actions()}
 		<button class="chip" onclick={() => (teachersOpen = true)}>
 			<AvatarStack members={cls.members} />
-			<span>Teachers</span>
+			<span>{t('class.teachers')}</span>
 		</button>
 		{#if cls.myRole === 'owner'}
-			<Button variant="secondary" onclick={() => (settingsOpen = true)}>Settings</Button>
+			<Button variant="secondary" onclick={() => (settingsOpen = true)}>{t('class.settings')}</Button>
 		{/if}
 		<Button
 			onclick={() => {
 				title = '';
 				error = null;
 				creating = true;
-			}}>+ New exam</Button
+			}}>{t('class.newExam')}</Button
 		>
 	{/snippet}
 </PageHeader>
 
 {#if data.exams.length === 0}
 	<div class="empty">
-		<p>No exams yet. Create the first one for this class.</p>
+		<p>{t('class.empty')}</p>
 	</div>
 {:else}
 	<div class="scroll">
 		<table>
 			<thead>
 				<tr>
-					<th>Exam</th>
-					<th>Status</th>
-					<th>Access code</th>
-					<th>Time limit</th>
-					<th>Puzzles</th>
-					<th>Submissions</th>
-					<th>Exam over</th>
+					<th>{t('class.col.exam')}</th>
+					<th>{t('class.col.status')}</th>
+					<th>{t('class.col.code')}</th>
+					<th>{t('class.col.limit')}</th>
+					<th>{t('class.col.puzzles')}</th>
+					<th>{t('class.col.submissions')}</th>
+					<th>{t('class.col.over')}</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -107,13 +109,13 @@
 <TeachersDialog {cls} bind:open={teachersOpen} />
 {#if cls.myRole === 'owner'}<ClassSettingsDialog {cls} bind:open={settingsOpen} />{/if}
 
-<Dialog bind:open={creating} title="New exam" width={440}>
+<Dialog bind:open={creating} title={t('class.newExamTitle')} width={440}>
 	<form onsubmit={createExam} novalidate>
-		<TextField label="Title" bind:value={title} placeholder="Midterm Revision: Loops" required />
+		<TextField label={t('class.examTitle')} bind:value={title} placeholder={t('class.examTitlePlaceholder')} required />
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		<div class="buttons">
-			<Button variant="secondary" onclick={() => (creating = false)}>Cancel</Button>
-			<Button type="submit" loading={saving}>Create exam</Button>
+			<Button variant="secondary" onclick={() => (creating = false)}>{t('common.cancel')}</Button>
+			<Button type="submit" loading={saving}>{t('class.createExam')}</Button>
 		</div>
 	</form>
 </Dialog>

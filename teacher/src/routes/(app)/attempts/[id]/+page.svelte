@@ -5,6 +5,8 @@
 	import Button from '#lib/components/Button.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import TemplateReview from '#lib/components/TemplateReview.svelte';
+	import { errorMessage } from '#lib/errors.js';
+	import { t } from '#lib/i18n.svelte.js';
 	import { formatPercent, scoreTone } from '#lib/score.js';
 	import { formatDateTime, formatDuration } from '#lib/time.js';
 	import type { ReviewLine } from '#lib/types.js';
@@ -44,9 +46,13 @@
 		if (!problems) return null;
 		const parts: string[] = [];
 		if (problems.herrings.length)
-			parts.push(`Red herring used: ${problems.herrings.map((l) => `“${l.code.trim()}”`).join(', ')} does not belong in the solution.`);
+			parts.push(t('attempt.herringUsed', { lines: problems.herrings.map((l) => `“${l.code.trim()}”`).join(', ') }));
 		if (problems.missing.length)
-			parts.push(`${problems.missing.length === 1 ? 'The missing line is' : 'Missing lines:'} ${problems.missing.map((l) => l.code.trim()).join(', ')}.`);
+			parts.push(
+				t(problems.missing.length === 1 ? 'attempt.missingOne' : 'attempt.missingMany', {
+					lines: problems.missing.map((l) => l.code.trim()).join(', ')
+				})
+			);
 		return parts.join(' ') || null;
 	});
 	const correct = $derived(puzzle?.kind === 'lines' ? puzzle.submission.filter((l) => l.correct).length : 0);
@@ -66,7 +72,7 @@
 			await api(`/teacher/attempts/${attempt.id}`, { method: 'DELETE' });
 			await goto(`/exams/${data.exam.id}/results`);
 		} catch (err) {
-			error = (err as Error).message;
+			error = errorMessage(err);
 			busy = false;
 		}
 	}
@@ -74,52 +80,54 @@
 	const submittedLine = $derived(
 		attempt.status === 'submitted'
 			? [
-					`Submitted ${formatDateTime(attempt.submittedAt)}`,
-					attempt.submitReason === 'timeout' ? 'Time ran out' : `Took ${formatDuration(attempt.startedAt, attempt.submittedAt)}`
+					t('attempt.submitted', { when: formatDateTime(attempt.submittedAt) }),
+					attempt.submitReason === 'timeout'
+						? t('attempt.timeout')
+						: t('attempt.took', { duration: formatDuration(attempt.startedAt, attempt.submittedAt) })
 				].join(' · ')
 			: attempt.status === 'in_progress'
-				? 'Still working. The arrangement below is the last autosave.'
-				: 'Joined but has not started yet.'
+				? t('attempt.working')
+				: t('attempt.notStarted')
 	);
 </script>
 
-<svelte:head><title>{attempt.studentName} · ParsonXam</title></svelte:head>
+<svelte:head><title>{attempt.studentName} · {t('app.name')}</title></svelte:head>
 
 <PageHeader
 	title={attempt.scorePercent === null ? attempt.studentName : `${attempt.studentName} · ${formatPercent(attempt.scorePercent)}`}
 	subtitle={submittedLine}
 	crumbs={[
-		{ label: 'Classes', href: '/classes' },
+		{ label: t('nav.classes'), href: '/classes' },
 		{ label: data.cls.name, href: `/classes/${data.cls.id}` },
 		{ label: data.exam.title, href: `/exams/${data.exam.id}` },
-		{ label: 'Results', href: `/exams/${data.exam.id}/results` }
+		{ label: t('results.title'), href: `/exams/${data.exam.id}/results` }
 	]}
 >
 	{#snippet actions()}
-		{#if prev}<Button variant="secondary" href="/attempts/{prev}">← Previous</Button>{/if}
-		{#if next}<Button variant="secondary" href="/attempts/{next}">Next →</Button>{/if}
+		{#if prev}<Button variant="secondary" href="/attempts/{prev}">{t('attempt.previous')}</Button>{/if}
+		{#if next}<Button variant="secondary" href="/attempts/{next}">{t('attempt.next')}</Button>{/if}
 	{/snippet}
 </PageHeader>
 
 {#if attempt.status === 'submitted' && attempt.submitReason === 'timeout'}
-	<p class="timeout"><Badge tone="warn">Time ran out</Badge> Scored from the last autosaved arrangement.</p>
+	<p class="timeout"><Badge tone="warn">{t('attempt.timeout')}</Badge> {t('attempt.timeoutNote')}</p>
 {/if}
 
 {#if puzzle}
 	<div class="tabs" role="tablist">
 		{#each attempt.puzzles as p, i (p.id)}
 			<button role="tab" aria-selected={i === picked} class:active={i === picked} onclick={() => (picked = i)}>
-				Puzzle {i + 1} · {formatPercent(p.scorePercent)}
+				{t('attempt.puzzleTab', { n: i + 1, percent: formatPercent(p.scorePercent) })}
 			</button>
 		{/each}
 	</div>
 
-	<h2>Puzzle {picked + 1}: {puzzle.title}</h2>
+	<h2>{t('attempt.puzzleHeading', { n: picked + 1, title: puzzle.title })}</h2>
 
 	{#if puzzle.kind === 'template'}
 		<section class="template">
 			<header>
-				<h3>Student answer with the solution</h3>
+				<h3>{t('attempt.answerWithSolution')}</h3>
 				<Badge tone={scoreTone(puzzle.scorePercent) === 'good' ? 'success' : 'warn'}>{formatPercent(puzzle.scorePercent)}</Badge>
 			</header>
 			<TemplateReview lines={puzzle.lines} redHerrings={puzzle.redHerrings} />
@@ -128,20 +136,20 @@
 		<div class="panels">
 			<section>
 				<header>
-					<h3>Student submission</h3>
+					<h3>{t('attempt.submission')}</h3>
 					<Badge tone={scoreTone(puzzle.scorePercent) === 'good' ? 'success' : 'warn'}>
-						{correct} of {puzzle.solution.length} lines correct
+						{t('attempt.linesCorrect', { n: correct, total: puzzle.solution.length })}
 					</Badge>
 				</header>
 				{#if puzzle.submission.length === 0}
-					<p class="muted">Nothing was placed for this puzzle.</p>
+					<p class="muted">{t('attempt.nothingPlaced')}</p>
 				{:else}
 					<ul>
 						{#each puzzle.submission as l, i (i)}
 							<li class={l.correct ? 'right' : 'wrong'}>
 								<span class="grip" aria-hidden="true">⠿</span>
 								<code style="padding-left: {l.indent * 28}px">{l.code}</code>
-								<span class="sr">{l.correct ? 'Correct' : 'Wrong'}</span>
+								<span class="sr">{l.correct ? t('attempt.correct') : t('attempt.wrong')}</span>
 							</li>
 						{/each}
 					</ul>
@@ -149,8 +157,8 @@
 			</section>
 			<section>
 				<header>
-					<h3>Solution</h3>
-					<Badge tone="success">Correct solution</Badge>
+					<h3>{t('attempt.solution')}</h3>
+					<Badge tone="success">{t('attempt.correctSolution')}</Badge>
 				</header>
 				<ul>
 					{#each puzzle.solution as l, i (i)}
@@ -171,8 +179,8 @@
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 <div class="danger">
-	<Button variant="danger" disabled={busy} onclick={remove}>{confirmDelete ? 'Click again to delete' : 'Delete attempt'}</Button>
-	<span class="muted">Removes this submission so the student can join again with the same name.</span>
+	<Button variant="danger" disabled={busy} onclick={remove}>{confirmDelete ? t('attempt.deleteConfirm') : t('attempt.delete')}</Button>
+	<span class="muted">{t('attempt.deleteHelp')}</span>
 </div>
 
 <style>

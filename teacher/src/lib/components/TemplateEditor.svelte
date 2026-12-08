@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { t } from '#lib/i18n.svelte.js';
+	import { templateProblem } from '#lib/server_text.js';
 	import { shuffled } from '#lib/shuffle.js';
 	import { buildPool, normalisePiece, parseTemplate } from '#lib/template.js';
 	import { pieceRows, toggleAnyOrder, wrapSelection, type Edit } from '#lib/template_editor.js';
@@ -24,8 +26,8 @@
 	const rows = $derived(pieceRows(parsed.pieces, herrings));
 	const pool = $derived(buildPool(parsed, herrings, reusable));
 	const problems = $derived([
-		...parsed.errors.map((e) => `Line ${e.line}: ${e.message}`),
-		...pool.errors
+		...parsed.errors.map((e) => t('tpl.line', { line: e.line, message: templateProblem(e.message) })),
+		...pool.errors.map(templateProblem)
 	]);
 	const preview = $derived(shuffled(pool.tiles.map((t, i) => ({ ...t, key: i })), seed));
 	const gapCount = $derived(parsed.gaps.length);
@@ -56,7 +58,7 @@
 </script>
 
 {#snippet code(mode: 'solution' | 'student')}
-	<div class="code" role="group" aria-label={mode === 'solution' ? 'Solution' : 'Student view'}>
+	<div class="code" role="group" aria-label={mode === 'solution' ? t('tpl.solutionGroup') : t('tpl.studentGroup')}>
 		{#each parsed.lines as line}
 			<div class="line">
 				{#each line as seg}
@@ -66,8 +68,8 @@
 						{@const gap = parsed.gaps[seg.gap]!}
 						<span class="gap" class:any={mode === 'solution' && gap.anyOrder} class:blank={mode === 'student' || gap.expected.length === 0}>
 							{#if mode === 'solution'}
-								{#if gap.anyOrder}<span class="tag" title="Any order">~</span>{/if}
-								{#each gap.expected as e}<span class="chip">{e}</span>{:else}<span class="none">empty</span>{/each}
+								{#if gap.anyOrder}<span class="tag" title={t('tpl.anyOrderTag')}>~</span>{/if}
+								{#each gap.expected as e}<span class="chip">{e}</span>{:else}<span class="none">{t('tpl.emptyGap')}</span>{/each}
 							{/if}
 						</span>
 					{/if}
@@ -81,20 +83,20 @@
 <div class="layout">
 	<div class="main">
 		<Section
-			title="Code template"
-			subtitle="Write the real solution. Select a piece of code and press “Mark as piece”: it becomes a draggable piece and leaves a gap."
+			title={t('tpl.title')}
+			subtitle={t('tpl.subtitle')}
 		>
 			<div class="toolbar">
-				<Button variant="secondary" disabled={!hasSelection} onclick={mark}>Mark as piece</Button>
-				<Button variant="secondary" onclick={anyOrder}>Any order</Button>
-				<span class="hint">“Any order” toggles ~ on the gap at the cursor: its pieces may be placed in any order.</span>
+				<Button variant="secondary" disabled={!hasSelection} onclick={mark}>{t('tpl.mark')}</Button>
+				<Button variant="secondary" onclick={anyOrder}>{t('tpl.anyOrder')}</Button>
+				<span class="hint">{t('tpl.anyOrderHint')}</span>
 			</div>
 			<textarea
 				bind:this={box}
 				bind:value={template}
 				class="source"
 				rows="16"
-				aria-label="Code template"
+				aria-label={t('tpl.title')}
 				spellcheck="false"
 				autocomplete="off"
 				onselect={syncSelection}
@@ -108,33 +110,33 @@
 					{#each problems as p}<li>{p}</li>{/each}
 				</ul>
 			{:else if template.trim() === ''}
-				<p class="hint">Mark pieces with {'{{'}piece{'}}'}. {'{{}}'} is a gap that must stay empty. Markers next to each other form one gap.</p>
+				<p class="hint">{t('tpl.hintEmpty', { open: '{{', close: '}}' })}</p>
 			{/if}
 			<details>
-				<summary>Syntax</summary>
+				<summary>{t('tpl.syntax')}</summary>
 				<ul class="syntax">
-					<li><code>{'{{text}}'}</code> one piece; markers separated only by blanks form one gap.</li>
-					<li><code>{'{{}}'}</code> a gap that stays empty (a decoy).</li>
-					<li><code>{'{{~a}} {{b}}'}</code> any-order gap.</li>
-					<li><code>\{'{{'}</code> a literal {'{{'} in fixed text; inside a marker <code>\{'}}'}</code> and a leading <code>\~</code>.</li>
-					<li>Up to 80 lines, 30 gaps, 60 pieces.</li>
+					<li><code>{'{{text}}'}</code> {t('tpl.syntax.piece')}</li>
+					<li><code>{'{{}}'}</code> {t('tpl.syntax.empty')}</li>
+					<li><code>{'{{~a}} {{b}}'}</code> {t('tpl.syntax.anyOrder')}</li>
+					<li><code>\{'{{'}</code> {t('tpl.syntax.escape', { open: '{{', escClose: '\\}}', escTilde: '\\~' })}</li>
+					<li>{t('tpl.syntax.limits')}</li>
 				</ul>
 			</details>
 		</Section>
 
-		<Section title="Pieces" subtitle="Tick “reusable” for pieces students may place more than once, such as SELECT or a closing bracket.">
+		<Section title={t('tpl.pieces')} subtitle={t('tpl.piecesSubtitle')}>
 			{#if rows.length === 0}
-				<p class="hint">No pieces yet.</p>
+				<p class="hint">{t('tpl.noPieces')}</p>
 			{:else}
 				<ul class="pieces">
 					{#each rows as r (r.text)}
 						<li>
 							<code>{r.text}</code>
-							{#if r.herring}<span class="badge herring">red herring</span>
+							{#if r.herring}<span class="badge herring">{t('tpl.herringBadge')}</span>
 							{:else if r.count > 1}<span class="badge">× {r.count}</span>{/if}
 							<label>
 								<input type="checkbox" checked={reusable.includes(r.text)} onchange={(e) => toggleReusable(r.text, e.currentTarget.checked)} />
-								reusable
+								{t('tpl.reusable')}
 							</label>
 						</li>
 					{/each}
@@ -142,12 +144,12 @@
 			{/if}
 		</Section>
 
-		<Section title="Red herrings" subtitle="Extra pieces that look plausible but belong nowhere. One per line.">
+		<Section title={t('tpl.herrings')} subtitle={t('tpl.herringsSubtitle')}>
 			<textarea
 				bind:value={herringText}
 				class="source small"
 				rows="4"
-				aria-label="Red herrings"
+				aria-label={t('tpl.herrings')}
 				spellcheck="false"
 				placeholder={'GROUP BY\nHAVING'}
 			></textarea>
@@ -155,22 +157,26 @@
 	</div>
 
 	<aside>
-		<Section title="Solution preview" subtitle="Each gap with the pieces it expects.">
+		<Section title={t('tpl.solutionPreview')} subtitle={t('tpl.solutionPreviewSubtitle')}>
 			{@render code('solution')}
-			<p class="meta">{gapCount} {gapCount === 1 ? 'gap' : 'gaps'} · {parsed.pieces.length} solution pieces</p>
+			<p class="meta">
+				{gapCount === 1
+					? t('tpl.gapsMetaOne', { pieces: parsed.pieces.length })
+					: t('tpl.gapsMetaMany', { gaps: gapCount, pieces: parsed.pieces.length })}
+			</p>
 		</Section>
-		<Section title="Student preview" subtitle="Students see empty gaps and a shuffled pool. ∞ marks reusable pieces.">
+		<Section title={t('tpl.studentPreview')} subtitle={t('tpl.studentPreviewSubtitle')}>
 			{@render code('student')}
-			<ul class="pool" aria-label="Preview of the pool">
+			<ul class="pool" aria-label={t('tpl.poolLabel')}>
 				{#each preview as t (t.key)}
 					<li class="chip">{t.text}{#if t.reusable}<span class="inf" aria-hidden="true">∞</span>{/if}</li>
 				{:else}
-					<li class="none">Mark some pieces to see the pool.</li>
+					<li class="none">{t('tpl.poolEmpty')}</li>
 				{/each}
 			</ul>
 			<div class="meta">
-				<span>{preview.length} pieces in the pool</span>
-				<button class="link" onclick={() => (seed += 1)}>Shuffle again</button>
+				<span>{t('tpl.poolMeta', { n: preview.length })}</span>
+				<button class="link" onclick={() => (seed += 1)}>{t('editor.shuffle')}</button>
 			</div>
 		</Section>
 	</aside>

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { t } from '#lib/i18n.svelte.js';
+	import LangSwitch from './LangSwitch.svelte';
 	import Logo from './Logo.svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -15,8 +17,8 @@
 	<aside class="brand">
 		<Logo inverse />
 		<div class="pitch">
-			<h2>Revision exams that<br />students actually solve.</h2>
-			<p>Build Parsons puzzles, share a code, and see every result.</p>
+			<h2>{t('auth.pitch.title')}</h2>
+			<p>{t('auth.pitch.text')}</p>
 			<ul aria-hidden="true">
 				{#each pieces as [code, indent, herring]}
 					<li style:margin-left="{indent}px" class:herring>{code}</li>
@@ -26,6 +28,7 @@
 		<small>© 2026 ParsonXam</small>
 	</aside>
 	<main>
+		<div class="lang"><LangSwitch /></div>
 		<div class="form">{@render children()}</div>
 	</main>
 </div>
@@ -82,9 +85,15 @@
 		color: var(--code-muted);
 	}
 	main {
+		position: relative;
 		display: grid;
 		place-items: center;
 		padding: 48px 24px;
+	}
+	.lang {
+		position: absolute;
+		top: 20px;
+		right: 24px;
 	}
 	.form {
 		display: flex;

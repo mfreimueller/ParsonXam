@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { api, ApiError } from '#lib/api.js';
+	import { api } from '#lib/api.js';
 	import AvatarStack from '#lib/components/AvatarStack.svelte';
 	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Dialog from '#lib/components/Dialog.svelte';
+	import { errorMessage } from '#lib/errors.js';
+	import { t } from '#lib/i18n.svelte.js';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import TextField from '#lib/components/TextField.svelte';
 	import type { ClassView } from '#lib/types.js';
@@ -18,12 +20,15 @@
 	let saving = $state(false);
 
 	function teachersLine(c: ClassView): string {
-		if (c.members.length === 1) return 'Only you';
+		if (c.members.length === 1) return t('classes.onlyYou');
 		if (c.myRole === 'member') {
-			return `Shared by ${c.members.find((m) => m.role === 'owner')?.displayName ?? 'a colleague'}`;
+			const owner = c.members.find((m) => m.role === 'owner')?.displayName;
+			return owner ? t('classes.sharedBy', { name: owner }) : t('classes.sharedByColleague');
 		}
 		const others = c.members.filter((m) => m.role !== 'owner').map((m) => m.displayName);
-		return `Shared with ${others[0]}${others.length > 1 ? ` +${others.length - 1}` : ''}`;
+		return others.length > 1
+			? t('classes.sharedWithMore', { name: others[0]!, n: others.length - 1 })
+			: t('classes.sharedWith', { name: others[0]! });
 	}
 
 	function openCreate() {
@@ -42,18 +47,18 @@
 			creating = false;
 			await goto(`/classes/${res.class.id}`);
 		} catch (err) {
-			error = err instanceof ApiError && err.code === 'VALIDATION' ? 'Please enter a class name.' : (err as Error).message;
+			error = (err as { code?: string }).code === 'VALIDATION' ? t('classes.nameRequired') : errorMessage(err);
 		} finally {
 			saving = false;
 		}
 	}
 </script>
 
-<svelte:head><title>Classes · ParsonXam</title></svelte:head>
+<svelte:head><title>{t('classes.title')} · {t('app.name')}</title></svelte:head>
 
-<PageHeader title="Classes" subtitle="Your classes and their revision exams.">
+<PageHeader title={t('classes.title')} subtitle={t('classes.subtitle')}>
 	{#snippet actions()}
-		<Button onclick={openCreate}>+ New class</Button>
+		<Button onclick={openCreate}>{t('classes.new')}</Button>
 	{/snippet}
 </PageHeader>
 
@@ -63,7 +68,7 @@
 			<a class="card" href="/classes/{c.id}">
 				<div class="top">
 					<h2>{c.name}</h2>
-					{#if c.myRole === 'member'}<Badge tone="primary">Shared</Badge>{/if}
+					{#if c.myRole === 'member'}<Badge tone="primary">{t('classes.shared')}</Badge>{/if}
 				</div>
 				{#if c.term}<p class="term">{c.term}</p>{/if}
 				<div class="teachers">
@@ -76,19 +81,19 @@
 	<li>
 		<button class="card new" onclick={openCreate}>
 			<span class="plus" aria-hidden="true">+</span>
-			<span>Create a class</span>
+			<span>{t('classes.create')}</span>
 		</button>
 	</li>
 </ul>
 
-<Dialog bind:open={creating} title="New class" width={440}>
+<Dialog bind:open={creating} title={t('classes.dialogTitle')} width={440}>
 	<form onsubmit={create} novalidate>
-		<TextField label="Class name" bind:value={name} placeholder="4AHIF · Programming" required />
-		<TextField label="Term (optional)" bind:value={term} placeholder="Winter term 2026" />
+		<TextField label={t('classes.name')} bind:value={name} placeholder={t('classes.namePlaceholder')} required />
+		<TextField label={t('classes.term')} bind:value={term} placeholder={t('classes.termPlaceholder')} />
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
 		<div class="buttons">
-			<Button variant="secondary" onclick={() => (creating = false)}>Cancel</Button>
-			<Button type="submit" loading={saving}>Create class</Button>
+			<Button variant="secondary" onclick={() => (creating = false)}>{t('common.cancel')}</Button>
+			<Button type="submit" loading={saving}>{t('classes.createSubmit')}</Button>
 		</div>
 	</form>
 </Dialog>

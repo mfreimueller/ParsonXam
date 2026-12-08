@@ -2,6 +2,8 @@
 	import { download } from '#lib/api.js';
 	import Button from '#lib/components/Button.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { errorMessage } from '#lib/errors.js';
+	import { t } from '#lib/i18n.svelte.js';
 	import { formatPercent, scoreTone } from '#lib/score.js';
 	import { formatClock, formatDateTime } from '#lib/time.js';
 	import type { ResultRow } from '#lib/types.js';
@@ -19,7 +21,7 @@
 		try {
 			await download(`/teacher/exams/${exam.id}/export`, 'exam.json');
 		} catch (err) {
-			error = (err as Error).message;
+			error = errorMessage(err);
 		} finally {
 			exporting = false;
 		}
@@ -27,34 +29,36 @@
 
 	const subtitle = $derived(
 		[
-			exam.status === 'over' ? `Exam over since ${formatDateTime(exam.closesAt)}` : exam.status === 'live' ? 'Exam is live' : null,
-			`${stats.submitted} of ${stats.joined} ${stats.joined === 1 ? 'student' : 'students'} submitted`
+			exam.status === 'over' ? t('results.overSince', { when: formatDateTime(exam.closesAt) }) : exam.status === 'live' ? t('results.live') : null,
+			stats.joined === 1
+				? t('results.submittedOne', { submitted: stats.submitted })
+				: t('results.submittedMany', { submitted: stats.submitted, joined: stats.joined })
 		]
 			.filter(Boolean)
 			.join(' · ')
 	);
 
 	function submittedCell(r: ResultRow): { text: string; warn: boolean } {
-		if (r.status === 'joined') return { text: 'Not started', warn: false };
-		if (r.status === 'in_progress') return { text: 'In progress', warn: false };
-		if (r.submitReason === 'timeout') return { text: 'Time ran out', warn: true };
+		if (r.status === 'joined') return { text: t('results.notStarted'), warn: false };
+		if (r.status === 'in_progress') return { text: t('results.inProgress'), warn: false };
+		if (r.submitReason === 'timeout') return { text: t('results.timeout'), warn: true };
 		return { text: formatClock(r.submittedAt), warn: false };
 	}
 </script>
 
-<svelte:head><title>Results · {exam.title} · ParsonXam</title></svelte:head>
+<svelte:head><title>{t('results.titleFull', { exam: exam.title })} · {t('app.name')}</title></svelte:head>
 
 <PageHeader
-	title="Results"
+	title={t('results.title')}
 	{subtitle}
 	crumbs={[
-		{ label: 'Classes', href: '/classes' },
+		{ label: t('nav.classes'), href: '/classes' },
 		{ label: data.cls.name, href: `/classes/${data.cls.id}` },
 		{ label: exam.title, href: `/exams/${exam.id}` }
 	]}
 >
 	{#snippet actions()}
-		<Button variant="secondary" loading={exporting} onclick={exportJson}>Export JSON</Button>
+		<Button variant="secondary" loading={exporting} onclick={exportJson}>{t('results.export')}</Button>
 	{/snippet}
 </PageHeader>
 
@@ -63,33 +67,33 @@
 <div class="stats">
 	<div class="tile">
 		<strong>{stats.submitted} / {stats.joined}</strong>
-		<span>Submitted</span>
+		<span>{t('results.stat.submitted')}</span>
 	</div>
 	<div class="tile">
 		<strong class="primary">{formatPercent(stats.averagePercent)}</strong>
-		<span>Average score</span>
+		<span>{t('results.stat.average')}</span>
 	</div>
 	<div class="tile">
 		<strong class="good">{formatPercent(stats.highestPercent)}</strong>
-		<span>Highest</span>
+		<span>{t('results.stat.highest')}</span>
 	</div>
 	<div class="tile">
 		<strong class="bad">{formatPercent(stats.lowestPercent)}</strong>
-		<span>Lowest</span>
+		<span>{t('results.stat.lowest')}</span>
 	</div>
 </div>
 
 {#if data.results.attempts.length === 0}
-	<div class="empty"><p>Nobody has joined yet. Students join with the code {exam.accessCode}.</p></div>
+	<div class="empty"><p>{t('results.empty', { code: exam.accessCode })}</p></div>
 {:else}
 	<div class="scroll">
 		<table>
 			<thead>
 				<tr>
-					<th>Student</th>
-					<th>Submitted</th>
-					<th>Puzzles ({data.results.puzzles.map((_, i) => i + 1).join(' · ')})</th>
-					<th>Total score</th>
+					<th>{t('results.col.student')}</th>
+					<th>{t('results.col.submitted')}</th>
+					<th>{t('results.col.puzzles', { list: data.results.puzzles.map((_, i) => i + 1).join(' · ') })}</th>
+					<th>{t('results.col.total')}</th>
 					<th></th>
 				</tr>
 			</thead>
@@ -105,7 +109,7 @@
 						<td>
 							{#if r.scorePercent !== null}
 								<div class="score">
-									<div class="bar" role="img" aria-label="{formatPercent(r.scorePercent)}">
+									<div class="bar" role="img" aria-label={formatPercent(r.scorePercent)}>
 										<div class="fill {scoreTone(r.scorePercent)}" style="width: {r.scorePercent}%"></div>
 									</div>
 									<span>{formatPercent(r.scorePercent)}</span>
@@ -114,7 +118,7 @@
 								<span class="muted">–</span>
 							{/if}
 						</td>
-						<td class="view"><a href="/attempts/{r.id}">View</a></td>
+						<td class="view"><a href="/attempts/{r.id}">{t('common.view')}</a></td>
 					</tr>
 				{/each}
 			</tbody>

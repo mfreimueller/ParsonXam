@@ -9,6 +9,9 @@
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import TextArea from '#lib/components/TextArea.svelte';
 	import TextField from '#lib/components/TextField.svelte';
+	import { errorMessage, validationDetail } from '#lib/errors.js';
+	import { t } from '#lib/i18n.svelte.js';
+	import { examProblem } from '#lib/server_text.js';
 	import { formatDateTime, fromLocalInput, toLocalInput } from '#lib/time.js';
 	import type { ExamView } from '#lib/types.js';
 
@@ -58,12 +61,11 @@
 		};
 	}
 
+	// A VALIDATION error carries the server's detail (which field, what is wrong): show that, with the
+	// sentences the server is known to send translated. Every other code uses the localised message.
 	function describe(err: unknown): string {
-		if (err instanceof ApiError) {
-			if (err.code === 'VALIDATION') return err.message.replace(/^[a-zA-Z.]+: /, '');
-			return err.message;
-		}
-		return 'Something went wrong.';
+		const detail = validationDetail(err);
+		return detail ? examProblem(detail) : errorMessage(err);
 	}
 
 	async function save(): Promise<boolean> {
@@ -93,7 +95,7 @@
 			await api(`/teacher/exams/${exam.id}/publish`, { method: 'POST', body: {} });
 			await invalidateAll();
 		} catch (err) {
-			if (err instanceof ApiError && err.code === 'EXAM_NOT_READY') problems = err.data.problems as string[];
+			if (err instanceof ApiError && err.code === 'EXAM_NOT_READY') problems = (err.data.problems as string[]).map(examProblem);
 			else error = describe(err);
 		} finally {
 			busy = false;
@@ -131,7 +133,7 @@
 			copied = true;
 			setTimeout(() => (copied = false), 2000);
 		} catch {
-			error = 'Could not copy. Select the code and copy it by hand.';
+			error = t('exam.copyFailed');
 		}
 	}
 
@@ -171,15 +173,18 @@
 		try {
 			body = JSON.parse(await file.text());
 		} catch {
-			error = `${file.name} is not valid JSON.`;
+			error = t('exam.importInvalidJson', { file: file.name });
 			return;
 		}
 		try {
 			const res = await api<{ imported: number }>(`/teacher/exams/${exam.id}/puzzles/import`, { method: 'POST', body });
-			imported = `Imported ${res.imported} ${res.imported === 1 ? 'puzzle' : 'puzzles'} from ${file.name}.`;
+			imported =
+				res.imported === 1
+					? t('exam.importedOne', { file: file.name })
+					: t('exam.imported', { n: res.imported, file: file.name });
 			await invalidateAll();
 		} catch (err) {
-			error = `Nothing was imported. ${describe(err)}`;
+			error = t('exam.importFailed', { reason: describe(err) });
 		}
 	}
 
@@ -200,31 +205,31 @@
 
 	const statusText = $derived(
 		{
-			draft: 'Not published yet',
-			scheduled: `Opens ${formatDateTime(exam.opensAt)}`,
-			live: `Open until ${formatDateTime(exam.closesAt)}`,
-			over: `Over since ${formatDateTime(exam.closesAt)}`
+			draft: t('status.draftText'),
+			scheduled: t('status.scheduledText', { when: formatDateTime(exam.opensAt) }),
+			live: t('status.liveText', { when: formatDateTime(exam.closesAt) }),
+			over: t('status.overText', { when: formatDateTime(exam.closesAt) })
 		}[exam.status]
 	);
 </script>
 
-<svelte:head><title>{exam.title} · ParsonXam</title></svelte:head>
+<svelte:head><title>{exam.title} · {t('app.name')}</title></svelte:head>
 
 <PageHeader
 	title={exam.title}
 	crumbs={[
-		{ label: 'Classes', href: '/classes' },
+		{ label: t('nav.classes'), href: '/classes' },
 		{ label: data.cls.name, href: `/classes/${data.cls.id}` },
 		{ label: exam.title }
 	]}
 >
 	{#snippet actions()}
-		{#if isPublished}<Button variant="secondary" href="/exams/{exam.id}/results">Results</Button>{/if}
-		<Button variant="secondary" disabled={!dirty} loading={busy} onclick={onSave}>Save</Button>
+		{#if isPublished}<Button variant="secondary" href="/exams/{exam.id}/results">{t('exam.results')}</Button>{/if}
+		<Button variant="secondary" disabled={!dirty} loading={busy} onclick={onSave}>{t('exam.save')}</Button>
 		{#if isPublished}
-			<Button variant="secondary" disabled={busy} onclick={unpublish}>Unpublish</Button>
+			<Button variant="secondary" disabled={busy} onclick={unpublish}>{t('exam.unpublish')}</Button>
 		{:else}
-			<Button loading={busy} onclick={publish}>Publish exam</Button>
+			<Button loading={busy} onclick={publish}>{t('exam.publish')}</Button>
 		{/if}
 	{/snippet}
 </PageHeader>
@@ -232,56 +237,52 @@
 {#if error}<p class="banner error" role="alert">{error}</p>{/if}
 {#if problems.length}
 	<div class="banner problems" role="alert">
-		<strong>This exam can’t be published yet:</strong>
+		<strong>{t('exam.notReady')}</strong>
 		<ul>{#each problems as p}<li>{p}</li>{/each}</ul>
 	</div>
 {/if}
 
 <div class="layout">
 	<div class="main">
-		<Section title="Details">
-			<TextField label="Title" bind:value={form.title} />
-			<TextArea label="Instructions for students" bind:value={form.instructions} />
+		<Section title={t('exam.details')}>
+			<TextField label={t('exam.title')} bind:value={form.title} />
+			<TextArea label={t('exam.instructions')} bind:value={form.instructions} />
 		</Section>
 
-		<Section title="Timing" subtitle="Control how long students get and when the exam is available. Times are in Vienna time.">
+		<Section title={t('exam.timing')} subtitle={t('exam.timingSubtitle')}>
 			<div class="row">
-				<TextField label="Time limit (minutes)" type="number" min={1} max={240} bind:value={form.minutes} />
-				<TextField label="Exam opens" type="datetime-local" bind:value={form.opensAt} />
-				<TextField label="Exam over (results visible)" type="datetime-local" bind:value={form.closesAt} />
+				<TextField label={t('exam.timeLimit')} type="number" min={1} max={240} bind:value={form.minutes} />
+				<TextField label={t('exam.opens')} type="datetime-local" bind:value={form.opensAt} />
+				<TextField label={t('exam.over')} type="datetime-local" bind:value={form.closesAt} />
 			</div>
 			<p class="note">
-				When time is up, a student’s current arrangement is submitted automatically. After “Exam over”, nobody can start the
-				exam any more – students still working may finish – and everyone can see the solutions.
+				{t('exam.timingNote')}
 			</p>
-			<Checkbox label="Show solutions right after submitting" bind:checked={form.reviewAfterSubmit}>
-				For ungraded practice checks: each student sees their mistakes and the solutions as soon as they submit, while
-				others may still be working. Off: solutions appear for everyone once the exam is over.
+			<Checkbox label={t('exam.review')} bind:checked={form.reviewAfterSubmit}>
+				{t('exam.reviewHelp')}
 			</Checkbox>
 		</Section>
 
-		<Section title="Puzzle options" subtitle="Choose how much help students get.">
-			<Checkbox label="Students set the indentation themselves" bind:checked={form.studentsIndent} disabled={!isDraft}>
-				On: pieces arrive without indentation and students indent each line (⇤ ⇥) – for advanced classes. Off: indentation is
-				already set and students only reorder the lines – better for beginners.
-				{#if !isDraft}<br /><em>Locked once the exam is published.</em>{/if}
+		<Section title={t('exam.options')} subtitle={t('exam.optionsSubtitle')}>
+			<Checkbox label={t('exam.indent')} bind:checked={form.studentsIndent} disabled={!isDraft}>
+				{t('exam.indentHelp')}
+				{#if !isDraft}<br /><em>{t('exam.indentLocked')}</em>{/if}
 			</Checkbox>
-			<Checkbox label="Give each student a random selection of the puzzles" bind:checked={form.randomSubset}>
-				Off: every student solves all puzzles. On: each student gets their own random pick, e.g. 2 out of 8. The pick is made
-				when the student starts, and the score is the average over the puzzles they were given.
+			<Checkbox label={t('exam.random')} bind:checked={form.randomSubset}>
+				{t('exam.randomHelp')}
 			</Checkbox>
 			{#if form.randomSubset}
-				<TextField label="Puzzles per student" type="number" min={1} max={Math.max(1, data.puzzles.length)} bind:value={form.perStudent} />
+				<TextField label={t('exam.perStudent')} type="number" min={1} max={Math.max(1, data.puzzles.length)} bind:value={form.perStudent} />
 				{#if Number(form.perStudent) > data.puzzles.length}
-					<p class="note">The exam has only {data.puzzles.length} {data.puzzles.length === 1 ? 'puzzle' : 'puzzles'} so far – add more before publishing.</p>
+					<p class="note">{data.puzzles.length === 1 ? t('exam.tooFewOne') : t('exam.tooFewMany', { n: data.puzzles.length })}</p>
 				{/if}
-				<p class="note">Cannot be changed once students have started.</p>
+				<p class="note">{t('exam.randomLocked')}</p>
 			{/if}
 		</Section>
 
-		<Section title="Puzzles" subtitle={exam.puzzlesPerStudent === null ? "Students solve these in order." : `Each student gets ${exam.puzzlesPerStudent} of these, picked at random.`}>
+		<Section title={t('exam.puzzles')} subtitle={exam.puzzlesPerStudent === null ? t('exam.puzzlesInOrder') : t('exam.puzzlesRandom', { n: exam.puzzlesPerStudent })}>
 			{#if data.puzzles.length === 0}
-				<p class="muted">No puzzles yet.</p>
+				<p class="muted">{t('exam.noPuzzles')}</p>
 			{:else}
 				<ol class="puzzles">
 					{#each data.puzzles as p, i (p.id)}
@@ -291,42 +292,52 @@
 								<strong>{p.title}</strong>
 								<span class="muted">
 									{#if p.kind === 'template'}
-										Code template · {p.pieceCount} pieces in {p.gapCount} {p.gapCount === 1 ? 'gap' : 'gaps'}
+										{p.gapCount === 1
+											? t('exam.templateInfoOne', { pieces: p.pieceCount })
+											: t('exam.templateInfoMany', { pieces: p.pieceCount, gaps: p.gapCount })}
 									{:else}
-										{p.solutionLineCount} lines · {p.redHerringCount === 0 ? 'no red herrings' : `${p.redHerringCount} red ${p.redHerringCount === 1 ? 'herring' : 'herrings'}`}
+										{t('exam.linesInfo', {
+											lines: p.solutionLineCount,
+											herrings:
+												p.redHerringCount === 0
+													? t('exam.noHerrings')
+													: p.redHerringCount === 1
+														? t('exam.herringsOne')
+														: t('exam.herringsMany', { n: p.redHerringCount })
+										})}
 									{/if}
 								</span>
 							</div>
-							<button class="icon" aria-label="Move up" disabled={i === 0} onclick={() => movePuzzle(i, -1)}>▲</button>
-							<button class="icon" aria-label="Move down" disabled={i === data.puzzles.length - 1} onclick={() => movePuzzle(i, 1)}>▼</button>
-							<Button variant="ghost" href="/puzzles/{p.id}">Edit</Button>
-							<Button variant="danger" onclick={() => deletePuzzle(p.id)}>Delete</Button>
+							<button class="icon" aria-label={t('exam.moveUp')} disabled={i === 0} onclick={() => movePuzzle(i, -1)}>▲</button>
+							<button class="icon" aria-label={t('exam.moveDown')} disabled={i === data.puzzles.length - 1} onclick={() => movePuzzle(i, 1)}>▼</button>
+							<Button variant="ghost" href="/puzzles/{p.id}">{t('common.edit')}</Button>
+							<Button variant="danger" onclick={() => deletePuzzle(p.id)}>{t('common.delete')}</Button>
 						</li>
 					{/each}
 				</ol>
 			{/if}
 			{#if imported}<p class="note" role="status">{imported}</p>{/if}
 			<div class="buttons">
-				<Button variant="secondary" href="/exams/{exam.id}/puzzles/new">+ Add puzzle</Button>
-				<Button variant="secondary" onclick={() => fileInput?.click()}>Import from JSON</Button>
+				<Button variant="secondary" href="/exams/{exam.id}/puzzles/new">{t('exam.add')}</Button>
+				<Button variant="secondary" onclick={() => fileInput?.click()}>{t('exam.import')}</Button>
 				<input bind:this={fileInput} type="file" accept=".json,application/json" hidden onchange={importFile} />
 			</div>
 		</Section>
 	</div>
 
 	<aside>
-		<Section title="Access code" subtitle="Give this code to your students.">
-			<div class="code" aria-label="Access code {exam.accessCode}">{exam.accessCode}</div>
+		<Section title={t('exam.code')} subtitle={t('exam.codeSubtitle')}>
+			<div class="code" aria-label={t('exam.codeLabel', { code: exam.accessCode })}>{exam.accessCode}</div>
 			<div class="buttons">
-				<Button variant="secondary" onclick={copy}>{copied ? 'Copied ✓' : 'Copy code'}</Button>
-				<Button variant="ghost" disabled={busy} onclick={regenerate}>New code</Button>
+				<Button variant="secondary" onclick={copy}>{copied ? t('exam.copied') : t('exam.copy')}</Button>
+				<Button variant="ghost" disabled={busy} onclick={regenerate}>{t('exam.newCode')}</Button>
 			</div>
 		</Section>
-		<Section title="Status">
+		<Section title={t('exam.status')}>
 			<div class="status"><StatusBadge status={exam.status} /><span class="muted">{statusText}</span></div>
 		</Section>
-		<Section title="Delete exam">
-			<Button variant="danger" disabled={busy} onclick={deleteExam}>{confirmDelete ? 'Click again to delete' : 'Delete exam'}</Button>
+		<Section title={t('exam.deleteTitle')}>
+			<Button variant="danger" disabled={busy} onclick={deleteExam}>{confirmDelete ? t('exam.deleteConfirm') : t('exam.delete')}</Button>
 		</Section>
 	</aside>
 </div>

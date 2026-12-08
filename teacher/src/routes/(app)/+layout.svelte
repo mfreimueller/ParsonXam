@@ -3,7 +3,9 @@
 	import { page } from '$app/state';
 	import { api } from '#lib/api.js';
 	import { auth } from '#lib/auth.svelte.js';
+	import LangSwitch from '#lib/components/LangSwitch.svelte';
 	import Logo from '#lib/components/Logo.svelte';
+	import { t } from '#lib/i18n.svelte.js';
 
 	let { children } = $props();
 
@@ -30,15 +32,16 @@
 <div class="app">
 	<aside>
 		<Logo />
-		<nav aria-label="Main">
-			<a href="/classes" aria-current={['/classes', '/exams', '/puzzles'].some((p) => page.url.pathname.startsWith(p)) ? 'page' : undefined}>Classes</a>
+		<nav aria-label={t('nav.main')}>
+			<a href="/classes" aria-current={['/classes', '/exams', '/puzzles'].some((p) => page.url.pathname.startsWith(p)) ? 'page' : undefined}>{t('nav.classes')}</a>
 		</nav>
 		<div class="grow"></div>
+		<LangSwitch />
 		<div class="user">
 			<span class="avatar" aria-hidden="true">{initials}</span>
 			<div>
 				<strong>{auth.teacher?.displayName}</strong>
-				<button class="link" onclick={signOut}>Sign out</button>
+				<button class="link" onclick={signOut}>{t('nav.signOut')}</button>
 			</div>
 		</div>
 	</aside>

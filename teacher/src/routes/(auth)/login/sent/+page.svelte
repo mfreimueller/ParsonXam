@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
-	import { api, ApiError } from '#lib/api.js';
+	import { api } from '#lib/api.js';
 	import Button from '#lib/components/Button.svelte';
+	import { errorMessage } from '#lib/errors.js';
+	import { i18n, t } from '#lib/i18n.svelte.js';
 
 	const email = $derived(page.url.searchParams.get('email') ?? '');
 	const COOLDOWN = 45;
@@ -22,33 +24,34 @@
 		resending = true;
 		message = null;
 		try {
-			await api('/teacher/auth/request-link', { method: 'POST', body: { email }, auth: false });
+			await api('/teacher/auth/request-link', { method: 'POST', body: { email, locale: i18n.locale }, auth: false });
 			seconds = COOLDOWN;
-			message = 'We sent another link.';
+			message = t('auth.sent.resent');
 		} catch (err) {
-			message = err instanceof ApiError ? err.message : 'Something went wrong.';
+			message = errorMessage(err);
 		} finally {
 			resending = false;
 		}
 	}
 
-	const label = $derived(seconds > 0 ? `Resend link in 0:${String(seconds).padStart(2, '0')}` : 'Resend link');
+	const label = $derived(
+		seconds > 0 ? t('auth.sent.resendIn', { s: String(seconds).padStart(2, '0') }) : t('auth.sent.resend')
+	);
 </script>
 
-<svelte:head><title>Check your inbox · ParsonXam</title></svelte:head>
+<svelte:head><title>{t('auth.sent.title')} · {t('app.name')}</title></svelte:head>
 
 <div class="icon" aria-hidden="true">✉</div>
 <div class="head">
-	<h1>Check your inbox</h1>
+	<h1>{t('auth.sent.title')}</h1>
 	<p>
-		If <strong>{email || 'your address'}</strong> is registered, a sign-in link is on its way. It works once and expires
-		in 15 minutes.
+		{t('auth.sent.before')}<strong>{email || t('auth.sent.yourAddress')}</strong>{t('auth.sent.after')}
 	</p>
 </div>
-<p class="tip">Nothing yet? Check your spam folder.</p>
+<p class="tip">{t('auth.sent.spam')}</p>
 <div class="actions">
 	<Button variant="secondary" block disabled={seconds > 0} loading={resending} onclick={resend}>{label}</Button>
-	<Button variant="ghost" block href="/login">Use a different email</Button>
+	<Button variant="ghost" block href="/login">{t('auth.sent.different')}</Button>
 </div>
 <p class="status" role="status">{message ?? ''}</p>
 
