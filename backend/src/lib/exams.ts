@@ -16,6 +16,7 @@ interface ExamRow {
   accessCode: string;
   studentsIndent: number;
   puzzlesPerStudent: number | null;
+  reviewAfterSubmit: number;
   publishedAt: Date | null;
   createdById: number | null;
   createdByName: string | null;
@@ -35,6 +36,8 @@ export interface ExamView {
   studentsIndent: boolean;
   /** null: every student gets all puzzles. */
   puzzlesPerStudent: number | null;
+  /** true: students see the solutions right after submitting; false: only once the exam is over. */
+  reviewAfterSubmit: boolean;
   accessCode: string;
   status: ExamPhase;
   publishedAt: string | null;
@@ -47,7 +50,8 @@ export interface ExamView {
 const SELECT_EXAM = `
   SELECT e.id, e.class_id AS classId, e.title, e.instructions, e.time_limit_seconds AS timeLimitSeconds,
          e.opens_at AS opensAt, e.closes_at AS closesAt, e.access_code AS accessCode,
-         e.students_indent AS studentsIndent, e.puzzles_per_student AS puzzlesPerStudent, e.published_at AS publishedAt,
+         e.students_indent AS studentsIndent, e.puzzles_per_student AS puzzlesPerStudent,
+         e.review_after_submit AS reviewAfterSubmit, e.published_at AS publishedAt,
          t.id AS createdById, t.display_name AS createdByName,
          (SELECT COUNT(*) FROM puzzles p WHERE p.exam_id = e.id) AS puzzleCount,
          (SELECT COUNT(*) FROM attempts a WHERE a.exam_id = e.id) AS attemptCount,
@@ -65,6 +69,7 @@ function toView(r: ExamRow, now = new Date()): ExamView {
     closesAt: r.closesAt?.toISOString() ?? null,
     studentsIndent: Boolean(r.studentsIndent),
     puzzlesPerStudent: r.puzzlesPerStudent === null ? null : Number(r.puzzlesPerStudent),
+    reviewAfterSubmit: Boolean(r.reviewAfterSubmit),
     accessCode: formatCode(r.accessCode),
     status: examPhase(r, now),
     publishedAt: r.publishedAt?.toISOString() ?? null,

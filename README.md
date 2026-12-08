@@ -14,6 +14,7 @@ Parsons-puzzle revision exams. Teachers build exams, students solve them by drag
 | `backend/` | Hono API + MySQL | Uberspace or similar (`<your domain>/api`) |
 | `teacher/` | Teacher SPA | Uberspace or similar (`<your domain>`) |
 | `student/` | Student SPA | GitHub Pages (`<owner>.github.io/<repository>`) |
+| `manual/` | Teacher manual (German, VitePress) | GitHub Pages, same site (`<owner>.github.io/<repository>/handbuch/`) |
 
 ## Local development
 

@@ -17,11 +17,11 @@ Success looks like: a teacher can build an exam in minutes, hand out a code, and
 2. An exam has these phases, derived from timestamps: **draft** (not published) → **scheduled** (`now < opens_at`) → **live** → **over** (`now >= closes_at`). "Over" is the teacher's "exam over" time.
 3. Students can start only while live. An attempt started before `closes_at` may run to its own deadline even if that is after `closes_at` (nobody is kicked out).
 4. Attempt deadline = `started_at + time_limit`. It is **not** capped by `closes_at`.
-5. A student's solutions become visible only when the exam is over, even if they submitted early. Before that they see only their percentage.
+5. A student's solutions become visible only when the exam is over, even if they submitted early. Before that they see only their percentage. Exception: a teacher can switch on "Show solutions right after submitting" (`review_after_submit`) for ungraded practice checks (Wissenscheck); then each student sees their review as soon as they submit.
 6. Student names are unique per exam (case-insensitive). A duplicate join is rejected (`NAME_TAKEN`); a teacher can delete an attempt to let the student rejoin. A student who reloads the page resumes via the token in their browser.
 6a. **Shared classes**: a class has one **owner** (its creator) and any number of **members**. All members, owner included, can create, edit, publish and delete exams and puzzles, and see all results and exports of the class. Only the owner can add or remove members, rename or delete the class; a member can leave a class. Teachers are added by email and must already have an account (no invitations, no registration). Ownership cannot be transferred (yet).
 7. All timestamps are stored in UTC (`process.env.TZ = 'UTC'`, as in moku). The teacher UI shows and edits Europe/Vienna time.
-8. The student app is public code. It must never receive solution data before the exam is over.
+8. The student app is public code. It must never receive solution data before the exam is over (or, with `review_after_submit`, before that student has submitted).
 
 ## Tech Stack
 

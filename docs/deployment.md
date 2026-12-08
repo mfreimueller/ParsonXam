@@ -123,7 +123,7 @@ In the GitHub repository:
 1. **Settings → Pages → Source: GitHub Actions**.
 2. **Settings → Secrets and variables → Actions → Variables**: add `API_URL` = `https://<domain>/api`.
 
- The workflow `.github/workflows/deploy-student.yml` then builds `student/` with `BASE_PATH=/<repository>` and `VITE_API_URL` taken from the `API_URL` repository variable and publishes it on every push to `main` that touches `student/`. It can also be started by hand from the Actions tab.
+ The workflow `.github/workflows/deploy-student.yml` then builds `student/` with `BASE_PATH=/<repository>` and `VITE_API_URL` taken from the `API_URL` repository variable and publishes it on every push to `main` that touches `student/`. It can also be started by hand from the Actions tab. The same workflow builds the teacher manual (`manual/`) and publishes it in the same Pages site at `https://<owner>.github.io/<repository>/handbuch/` (a repository has only one Pages site).
 
 ## Deploying
 

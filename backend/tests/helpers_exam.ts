@@ -40,9 +40,11 @@ export async function seedExam(
   teacher: TestTeacher,
   classId: number,
   opts: { state?: 'live' | 'scheduled' | 'over'; studentsIndent?: boolean; timeLimitSeconds?: number; publish?: boolean;
-    /** Random subset size; null/undefined = all puzzles. */ puzzlesPerStudent?: number | null; extraPuzzles?: number } = {}
+    /** Random subset size; null/undefined = all puzzles. */ puzzlesPerStudent?: number | null; extraPuzzles?: number;
+    reviewAfterSubmit?: boolean } = {}
 ): Promise<SeededExam> {
-  const { state = 'live', studentsIndent = false, timeLimitSeconds = 600, publish = true, puzzlesPerStudent = null, extraPuzzles = 0 } = opts;
+  const { state = 'live', studentsIndent = false, timeLimitSeconds = 600, publish = true, puzzlesPerStudent = null, extraPuzzles = 0,
+    reviewAfterSubmit = false } = opts;
   const [opensAt, closesAt] = { live: [hours(-1), hours(1)], scheduled: [hours(1), hours(2)], over: [hours(-2), hours(-1)] }[state];
   const ex = await teacher.call('POST', `/api/teacher/classes/${classId}/exams`, {
     title: 'Loops',
@@ -51,6 +53,7 @@ export async function seedExam(
     studentsIndent,
     timeLimitSeconds,
     puzzlesPerStudent,
+    reviewAfterSubmit,
   });
   const exam = ((await ex.json()) as { exam: { id: number; accessCode: string } }).exam;
   const puzzleIds: number[] = [];

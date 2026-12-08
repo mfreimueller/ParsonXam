@@ -149,3 +149,32 @@ describe('after the exam is over', () => {
     for (const secret of SECRET_KEYS) expect(keys.has(secret)).toBe(false);
   });
 });
+
+describe('when solutions are shown right after submitting', () => {
+  it('reviews a submitted student while the exam is still running', async () => {
+    const exam = await seedExam(anna, classId, { reviewAfterSubmit: true });
+    const { s } = await takeExam(exam);
+    const view = await json<View>(await s.call('GET', '/api/student/attempt'));
+    expect(view.exam.phase).toBe('live');
+    expect(view.review!.puzzles[0]!.scorePercent).toBe(60);
+    expect(view.review!.puzzles[0]!.solution.map((l) => l.code)).toEqual(SUM_PUZZLE.solution.map((l) => l.code));
+  });
+
+  it('still reveals nothing before the student submits', async () => {
+    const exam = await seedExam(anna, classId, { reviewAfterSubmit: true });
+    const { s } = await takeExam(exam, { submit: false });
+    const keys = keysOf(await json(await s.call('GET', '/api/student/attempt')));
+    for (const secret of SECRET_KEYS) expect(keys.has(secret)).toBe(false);
+  });
+
+  it('can be switched on and off by the teacher', async () => {
+    const exam = await seedExam(anna, classId);
+    const on = await anna.call('PATCH', `/api/teacher/exams/${exam.examId}`, { reviewAfterSubmit: true });
+    expect((await json<{ exam: { reviewAfterSubmit: boolean } }>(on)).exam.reviewAfterSubmit).toBe(true);
+    const { s } = await takeExam(exam);
+    expect((await json<View>(await s.call('GET', '/api/student/attempt'))).review).toBeDefined();
+
+    await anna.call('PATCH', `/api/teacher/exams/${exam.examId}`, { reviewAfterSubmit: false });
+    expect((await json<View>(await s.call('GET', '/api/student/attempt'))).review).toBeUndefined();
+  });
+});

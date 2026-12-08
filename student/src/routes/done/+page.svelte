@@ -90,7 +90,9 @@
 		<div class="top">
 			<div>
 				<h1 class="title">{view.exam.title}</h1>
-				<p class="muted">The exam is over. Compare your answers with the solutions.</p>
+				<p class="muted">
+					{view.exam.phase === 'over' ? 'The exam is over. ' : ''}Compare your answers with the solutions.
+				</p>
 			</div>
 			<div class="score">
 				<strong>{Math.round(view.scorePercent)}%</strong>

@@ -30,6 +30,8 @@ export interface ExamView {
 	studentsIndent: boolean;
 	/** null: every student gets all puzzles. */
 	puzzlesPerStudent: number | null;
+	/** true: students see the solutions right after submitting; false: only once the exam is over. */
+	reviewAfterSubmit: boolean;
 	accessCode: string;
 	status: ExamStatus;
 	publishedAt: string | null;

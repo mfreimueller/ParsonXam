@@ -183,7 +183,8 @@ describe('migration 0006', () => {
     // Put the schema back to version 5, then migrate again.
     await db.unsafe('DROP TABLE puzzle_pieces');
     await db.unsafe('ALTER TABLE puzzles DROP COLUMN kind, DROP COLUMN template');
-    await db`DELETE FROM schema_migrations WHERE version = 6`;
+    await db.unsafe('ALTER TABLE exams DROP COLUMN review_after_submit');
+    await db`DELETE FROM schema_migrations WHERE version >= 6`;
     await runMigrations(db);
     const rows = await db<{ kind: string; template: string | null }[]>`SELECT kind, template FROM puzzles WHERE id = ${p.id}`;
     expect(rows[0]).toEqual({ kind: 'lines', template: null });

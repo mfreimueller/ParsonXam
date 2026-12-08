@@ -22,6 +22,7 @@ const createSchema = z.object({
   closesAt: isoDate.nullable().default(null),
   studentsIndent: z.boolean().default(false),
   puzzlesPerStudent: z.number().int().min(1).max(200).nullable().default(null),
+  reviewAfterSubmit: z.boolean().default(false),
 });
 const patchSchema = z
   .object({
@@ -32,6 +33,7 @@ const patchSchema = z
     closesAt: isoDate.nullable(),
     studentsIndent: z.boolean(),
     puzzlesPerStudent: z.number().int().min(1).max(200).nullable(),
+    reviewAfterSubmit: z.boolean(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { message: 'nothing to change' });
@@ -78,9 +80,10 @@ classExams.post('/:id/exams', async (c) => {
   const { id } = await insertWithUniqueCode(async (code) => {
     const res = await db`
       INSERT INTO exams (class_id, title, instructions, time_limit_seconds, opens_at, closes_at,
-                         access_code, students_indent, puzzles_per_student, created_by, created_at)
+                         access_code, students_indent, puzzles_per_student, review_after_submit, created_by, created_at)
       VALUES (${classId}, ${body.title}, ${body.instructions}, ${body.timeLimitSeconds}, ${body.opensAt},
-              ${body.closesAt}, ${code}, ${body.studentsIndent ? 1 : 0}, ${body.puzzlesPerStudent}, ${teacherId}, ${new Date()})
+              ${body.closesAt}, ${code}, ${body.studentsIndent ? 1 : 0}, ${body.puzzlesPerStudent},
+              ${body.reviewAfterSubmit ? 1 : 0}, ${teacherId}, ${new Date()})
     `;
     return res.lastInsertRowid;
   });
@@ -121,7 +124,8 @@ exams.patch('/:examId', async (c) => {
       opens_at = ${opensAt},
       closes_at = ${closesAt},
       students_indent = ${(body.studentsIndent ?? exam.studentsIndent) ? 1 : 0},
-      puzzles_per_student = ${puzzlesPerStudent}
+      puzzles_per_student = ${puzzlesPerStudent},
+      review_after_submit = ${(body.reviewAfterSubmit ?? exam.reviewAfterSubmit) ? 1 : 0}
     WHERE id = ${examId}
   `;
   return c.json({ exam: await getExam(db, examId) });

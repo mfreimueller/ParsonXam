@@ -1,13 +1,15 @@
 name: Deploy student app
 
 # Publishes student/ to GitHub Pages at https://<owner>.github.io/<repository>/
+# and the teacher manual (manual/, VitePress) at https://<owner>.github.io/<repository>/handbuch/.
+# A repository has only one Pages site, so both go into the same artifact.
 # One-time setup (see docs/deployment.md):
 #   Settings -> Pages -> Source: "GitHub Actions"
 #   Settings -> Secrets and variables -> Actions -> Variables: API_URL = https://<your domain>/api
 on:
   push:
     branches: [main]
-    paths: ['student/**', '.github/workflows/deploy-student.yml']
+    paths: ['student/**', 'manual/**', '.claude/skills/create-puzzle-json/**', '.github/workflows/deploy-student.yml']
   workflow_dispatch:
 
 permissions:
@@ -31,7 +33,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: student/package-lock.json
+          cache-dependency-path: |
+            student/package-lock.json
+            manual/package-lock.json
       - name: Require the API_URL repository variable
         run: test -n "${{ vars.API_URL }}" || { echo "Set the API_URL repository variable (Settings -> Secrets and variables -> Actions -> Variables)."; exit 1; }
       - run: npm ci
@@ -41,6 +45,14 @@ jobs:
         env:
           BASE_PATH: /${{ github.event.repository.name }}
           VITE_API_URL: ${{ vars.API_URL }}
+      - name: Build the manual into build/handbuch
+        working-directory: manual
+        run: |
+          npm ci
+          npm run build
+          cp -R .vitepress/dist ../student/build/handbuch
+        env:
+          MANUAL_BASE: /${{ github.event.repository.name }}/handbuch/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: student/build

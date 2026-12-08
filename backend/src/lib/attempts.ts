@@ -61,7 +61,17 @@ export interface StudentExam {
   publishedAt: Date | null;
   studentsIndent: boolean;
   puzzlesPerStudent: number | null;
+  reviewAfterSubmit: boolean;
 }
+
+type StudentExamRow = Omit<StudentExam, 'studentsIndent' | 'reviewAfterSubmit'> & { studentsIndent: number; reviewAfterSubmit: number };
+
+const toStudentExam = (r: StudentExamRow): StudentExam => ({
+  ...r,
+  studentsIndent: Boolean(r.studentsIndent),
+  puzzlesPerStudent: nullableNumber(r.puzzlesPerStudent),
+  reviewAfterSubmit: Boolean(r.reviewAfterSubmit),
+});
 
 /** How many puzzles one student gets from an exam that has `available` puzzles. */
 export function assignedCount(exam: Pick<StudentExam, 'puzzlesPerStudent'>, available: number): number {
@@ -69,27 +79,28 @@ export function assignedCount(exam: Pick<StudentExam, 'puzzlesPerStudent'>, avai
 }
 
 export async function findExamByCode(db: SQLInstance, code: string): Promise<StudentExam | null> {
-  const rows = await db<(Omit<StudentExam, 'studentsIndent'> & { studentsIndent: number })[]>`
+  const rows = await db<StudentExamRow[]>`
     SELECT e.id, e.title, e.instructions, c.name AS className, e.time_limit_seconds AS timeLimitSeconds,
            e.opens_at AS opensAt, e.closes_at AS closesAt, e.published_at AS publishedAt,
-           e.students_indent AS studentsIndent, e.puzzles_per_student AS puzzlesPerStudent
+           e.students_indent AS studentsIndent, e.puzzles_per_student AS puzzlesPerStudent,
+           e.review_after_submit AS reviewAfterSubmit
     FROM exams e JOIN classes c ON c.id = e.class_id
     WHERE e.access_code = ${code}
   `;
   const r = rows[0];
-  return r ? { ...r, studentsIndent: Boolean(r.studentsIndent), puzzlesPerStudent: nullableNumber(r.puzzlesPerStudent) } : null;
+  return r ? toStudentExam(r) : null;
 }
 
 export async function findExamById(db: SQLInstance, examId: number): Promise<StudentExam> {
-  const rows = await db<(Omit<StudentExam, 'studentsIndent'> & { studentsIndent: number })[]>`
+  const rows = await db<StudentExamRow[]>`
     SELECT e.id, e.title, e.instructions, c.name AS className, e.time_limit_seconds AS timeLimitSeconds,
            e.opens_at AS opensAt, e.closes_at AS closesAt, e.published_at AS publishedAt,
-           e.students_indent AS studentsIndent, e.puzzles_per_student AS puzzlesPerStudent
+           e.students_indent AS studentsIndent, e.puzzles_per_student AS puzzlesPerStudent,
+           e.review_after_submit AS reviewAfterSubmit
     FROM exams e JOIN classes c ON c.id = e.class_id
     WHERE e.id = ${examId}
   `;
-  const r = rows[0]!;
-  return { ...r, studentsIndent: Boolean(r.studentsIndent), puzzlesPerStudent: nullableNumber(r.puzzlesPerStudent) };
+  return toStudentExam(rows[0]!);
 }
 
 export async function findAttemptByToken(db: SQLInstance, token: string): Promise<AttemptRow | null> {

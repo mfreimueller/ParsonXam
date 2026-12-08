@@ -34,6 +34,9 @@
 *::before,
 *::after {
 	box-sizing: border-box;
+	/* JetBrains Mono would draw <= as ≤, != as ≠, -> as → ... Students must see the characters they type.
+	   !important because the `font:` shorthand used in components resets ligatures. */
+	font-variant-ligatures: none !important;
 }
 
 html {

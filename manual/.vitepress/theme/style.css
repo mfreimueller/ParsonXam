@@ -1,0 +1,16 @@
+/* ParsonXam brand colour (teacher app --primary). */
+:root {
+  --vp-c-brand-1: #3d5afe;
+  --vp-c-brand-2: #2a3fc2;
+  --vp-c-brand-3: #3d5afe;
+  --vp-c-brand-soft: rgba(61, 90, 254, 0.14);
+}
+.dark {
+  --vp-c-brand-1: #8c9eff;
+  --vp-c-brand-2: #a8b6ff;
+  --vp-c-brand-3: #3d5afe;
+}
+.vp-doc img {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}

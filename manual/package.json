@@ -1,0 +1,20 @@
+{
+  "name": "parsonxam-manual",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "ParsonXam Handbuch für Lehrkräfte (VitePress)",
+  "scripts": {
+    "skill-zip": "rm -f public/create-puzzle-json.zip && cd ../.claude/skills && zip -qr ../../manual/public/create-puzzle-json.zip create-puzzle-json",
+    "predev": "npm run skill-zip",
+    "dev": "vitepress dev",
+    "prebuild": "npm run skill-zip",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1",
+    "vitepress": "1.6.4"
+  }
+}

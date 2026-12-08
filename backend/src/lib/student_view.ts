@@ -73,8 +73,8 @@ export async function buildAttemptView(db: SQLInstance, attempt: AttemptRow, now
       submitReason: attempt.submitReason,
       scorePercent: Number(attempt.scorePercent),
     };
-    // Solutions are shown only after the teacher's "exam over" time.
-    if (base.exam.phase !== 'over') return submitted;
+    // Solutions are shown after the teacher's "exam over" time, or right away for practice exams.
+    if (base.exam.phase !== 'over' && !exam.reviewAfterSubmit) return submitted;
     return { ...submitted, review: await buildReview(db, attempt, exam.studentsIndent, puzzleRows) };
   }
 

@@ -23,6 +23,7 @@
 			opensAt: toLocalInput(e.opensAt),
 			closesAt: toLocalInput(e.closesAt),
 			studentsIndent: e.studentsIndent,
+			reviewAfterSubmit: e.reviewAfterSubmit,
 			randomSubset: e.puzzlesPerStudent !== null,
 			perStudent: String(e.puzzlesPerStudent ?? Math.max(1, Math.min(2, e.puzzleCount)))
 		};
@@ -52,6 +53,7 @@
 			opensAt: fromLocalInput(form.opensAt),
 			closesAt: fromLocalInput(form.closesAt),
 			puzzlesPerStudent: form.randomSubset ? Math.round(Number(form.perStudent)) : null,
+			reviewAfterSubmit: form.reviewAfterSubmit,
 			...(isDraft ? { studentsIndent: form.studentsIndent } : {})
 		};
 	}
@@ -252,6 +254,10 @@
 				When time is up, a student’s current arrangement is submitted automatically. After “Exam over”, nobody can start the
 				exam any more – students still working may finish – and everyone can see the solutions.
 			</p>
+			<Checkbox label="Show solutions right after submitting" bind:checked={form.reviewAfterSubmit}>
+				For ungraded practice checks: each student sees their mistakes and the solutions as soon as they submit, while
+				others may still be working. Off: solutions appear for everyone once the exam is over.
+			</Checkbox>
 		</Section>
 
 		<Section title="Puzzle options" subtitle="Choose how much help students get.">
