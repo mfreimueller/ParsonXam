@@ -3,6 +3,7 @@
 			import { onMount } from 'svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import { t } from '#lib/i18n.svelte.js';
 	import { session } from '#lib/session.svelte.js';
 	import { formatDateTime } from '#lib/time.js';
 
@@ -18,18 +19,16 @@
 	}
 </script>
 
-<svelte:head><title>This exam hasn’t started yet · ParsonXam</title></svelte:head>
+<svelte:head><title>{t('notOpen.title')} · ParsonXam</title></svelte:head>
 
 {#if notice}
 	<Card>
 		<div class="center">
 			<div class="icon primary" aria-hidden="true">⏲</div>
-			<h1>This exam hasn’t started yet</h1>
-			<p>
-				{notice.examTitle} opens on {formatDateTime(notice.opensAt ?? null)}. Come back then with the same code.
-			</p>
+			<h1>{t('notOpen.title')}</h1>
+			<p>{t('notOpen.body', { exam: notice.examTitle, when: formatDateTime(notice.opensAt ?? null) })}</p>
 		</div>
-		<Button variant="secondary" block onclick={again}>{'Enter a different code'}</Button>
+		<Button variant="secondary" block onclick={again}>{t('notice.otherCode')}</Button>
 	</Card>
 {/if}
 

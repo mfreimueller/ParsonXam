@@ -1,19 +1,21 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { ApiError } from '#lib/api.js';
+	import { errorMessage } from '#lib/errors.js';
 	import { loadAttempt, type AttemptView, type ReviewPuzzle } from '#lib/attempt.js';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
 	import Ring from '#lib/components/Ring.svelte';
 	import TemplateReview from '#lib/components/TemplateReview.svelte';
 	import { go, goForAttempt } from '#lib/nav.js';
+	import { t } from '#lib/i18n.svelte.js';
 	import { session } from '#lib/session.svelte.js';
 	import { formatRemaining } from '#lib/time.js';
 
 	type Submitted = Extract<AttemptView, { status: 'submitted' }>;
 
 	let view = $state<Submitted | null>(null);
-	let error = $state<string | null>(null);
+	let error = $state<(() => string) | null>(null);
 	let tab = $state(0);
 	let now = $state(Date.now());
 	let offset = 0; // server clock minus this device's clock
@@ -31,7 +33,7 @@
 		} catch (err) {
 			if (err instanceof ApiError && err.status === 401) return;
 			// Keep what is on screen; the next poll tries again.
-			if (!view) error = (err as Error).message;
+			if (!view) error = () => errorMessage(err);
 		}
 	}
 
@@ -64,24 +66,24 @@
 	const tone = (p: number) => (p >= 70 ? 'ok' : p >= 40 ? 'mid' : 'low');
 </script>
 
-<svelte:head><title>{review ? 'Your results' : 'Submitted'} · ParsonXam</title></svelte:head>
+<svelte:head><title>{review ? t('done.titleResults') : t('done.titleSubmitted')} · ParsonXam</title></svelte:head>
 
 {#if view && !review}
 	<Card width={520}>
 		<div class="center">
 			<span class="chip" class:timeout={view.submitReason === 'timeout'}>
-				{view.submitReason === 'timeout' ? '⏱ Time ran out – submitted automatically' : '✓ Submitted'}
+				{view.submitReason === 'timeout' ? t('done.timeout') : t('done.submitted')}
 			</span>
 			<Ring percent={view.scorePercent} />
-			<h1>You got {Math.round(view.scorePercent)}%</h1>
-			<p>Please wait – other students are still working. The solutions will appear once the exam is over.</p>
+			<h1>{t('done.score', { percent: Math.round(view.scorePercent) })}</h1>
+			<p>{t('done.waiting')}</p>
 			<div class="wait" role="timer" aria-live="off">
-				<span>Solutions unlock in</span>
+				<span>{t('done.unlockIn')}</span>
 				<strong>{formatRemaining(untilUnlock)}</strong>
 			</div>
 			<div class="leave">
-				<Button variant="secondary" onclick={finish}>Join a different exam</Button>
-				<span class="muted">Your answers are saved. This removes your name from this device.</span>
+				<Button variant="secondary" onclick={finish}>{t('done.joinOther')}</Button>
+				<span class="muted">{t('done.joinOtherNote')}</span>
 			</div>
 		</div>
 	</Card>
@@ -91,30 +93,30 @@
 			<div>
 				<h1 class="title">{view.exam.title}</h1>
 				<p class="muted">
-					{view.exam.phase === 'over' ? 'The exam is over. ' : ''}Compare your answers with the solutions.
+					{view.exam.phase === 'over' ? t('done.examOver') : ''}{t('done.compare')}
 				</p>
 			</div>
 			<div class="score">
 				<strong>{Math.round(view.scorePercent)}%</strong>
-				<span>Your score<br /><small>{view.exam.puzzleCount} puzzles</small></span>
+				<span>{t('done.yourScore')}<br /><small>{t('done.puzzleCount', { n: view.exam.puzzleCount })}</small></span>
 			</div>
 		</div>
 
-		<div class="tabs" role="tablist" aria-label="Puzzles">
+		<div class="tabs" role="tablist" aria-label={t('done.tabs')}>
 			{#each review.puzzles as p, i}
 				<button role="tab" aria-selected={i === tab} class:on={i === tab} onclick={() => (tab = i)}>
-					Puzzle {i + 1} · {Math.round(p.scorePercent)}%
+					{t('done.tab', { n: i + 1, percent: Math.round(p.scorePercent) })}
 				</button>
 			{/each}
 		</div>
 
 		{#if current}
-			<h2>Puzzle {tab + 1}: {current.title}</h2>
+			<h2>{t('exam.heading', { n: tab + 1, title: current.title })}</h2>
 			{#if current.description}<p class="muted">{current.description}</p>{/if}
 			{#if current.kind === 'template'}
 				<div class="panel">
 					<header>
-						<h3>Your answer</h3>
+						<h3>{t('done.yourAnswer')}</h3>
 						<span class="pill {tone(current.scorePercent)}">{Math.round(current.scorePercent)}%</span>
 					</header>
 					<TemplateReview lines={current.lines} redHerrings={current.redHerrings} />
@@ -123,19 +125,19 @@
 				<div class="panels">
 						<section class="panel" aria-labelledby="mine">
 							<header>
-								<h3 id="mine">Your submission</h3>
+								<h3 id="mine">{t('done.yourSubmission')}</h3>
 								<span class="pill {tone(current.scorePercent)}">
-									{current.submission.filter((l) => l.correct).length} of {current.solution.length} correct
+									{t('done.correctCount', { n: current.submission.filter((l) => l.correct).length, total: current.solution.length })}
 								</span>
 							</header>
 							{#if current.submission.length === 0}
-								<p class="empty">You didn’t place any pieces here.</p>
+								<p class="empty">{t('done.nonePlacedHere')}</p>
 							{/if}
 							<ol>
 								{#each current.submission as line}
 									<li class:right={line.correct} class:wrong={!line.correct}>
 										<code style:padding-left="{line.indent * 24}px">{line.code}</code>
-										<span class="sr">{line.correct ? 'correct' : 'wrong'}</span>
+										<span class="sr">{line.correct ? t('done.correct') : t('done.wrong')}</span>
 										<span aria-hidden="true" class="mark">{line.correct ? '✓' : '✕'}</span>
 									</li>
 								{/each}
@@ -143,8 +145,8 @@
 						</section>
 						<section class="panel" aria-labelledby="sol">
 							<header>
-								<h3 id="sol">Solution</h3>
-								<span class="pill ok">Correct answer</span>
+								<h3 id="sol">{t('done.solution')}</h3>
+								<span class="pill ok">{t('done.correctAnswer')}</span>
 							</header>
 							<ol>
 								{#each current.solution as line}
@@ -152,7 +154,7 @@
 								{/each}
 							</ol>
 							{#if current.redHerrings.length}
-								<h4>Red herrings (not part of the solution)</h4>
+								<h4>{t('done.redHerrings')}</h4>
 								<ol>
 									{#each current.redHerrings as line}
 										<li class="herring"><code style:padding-left="{line.indent * 24}px">{line.code}</code></li>
@@ -165,14 +167,14 @@
 		{/if}
 
 		<div class="finish">
-			<Button variant="secondary" onclick={finish}>I’m done – close this</Button>
-			<span class="muted">This also removes your name from this device.</span>
+			<Button variant="secondary" onclick={finish}>{t('done.close')}</Button>
+			<span class="muted">{t('done.closeNote')}</span>
 		</div>
 	</main>
 {:else if error}
-	<Card><p class="err" role="alert">{error}</p><Button onclick={() => go('/')}>Back</Button></Card>
+	<Card><p class="err" role="alert">{error()}</p><Button onclick={() => go('/')}>{t('common.back')}</Button></Card>
 {:else}
-	<Card><p class="muted" role="status">Loading…</p></Card>
+	<Card><p class="muted" role="status">{t('common.loading')}</p></Card>
 {/if}
 
 <style>

@@ -1,3 +1,5 @@
+import { getLocale, t, type Locale } from './i18n.svelte.js';
+
 // Teachers think in school time. The server stores UTC; these helpers convert at the edge.
 export const SCHOOL_TZ = 'Europe/Vienna';
 
@@ -41,18 +43,20 @@ export function fromLocalInput(value: string, timeZone = SCHOOL_TZ): string | nu
 	return new Date(guess).toISOString();
 }
 
-/** "Fri 17 Oct, 12:00" */
-export function formatDateTime(iso: string | null, timeZone = SCHOOL_TZ): string {
-	if (!iso) return 'Not set';
+const INTL_LOCALE: Record<Locale, string> = { en: 'en-GB', de: 'de-AT' };
+
+/** "Sat 17 Oct, 12:00" / "Sa. 17. Okt., 12:00", in the current language. */
+export function formatDateTime(iso: string | null, timeZone = SCHOOL_TZ, locale: Locale = getLocale()): string {
+	if (!iso) return t('time.notSet');
 	const d = new Date(iso);
-	const day = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: '2-digit', month: 'short' }).format(d);
-	const time = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+	const tag = INTL_LOCALE[locale];
+	const day = new Intl.DateTimeFormat(tag, { timeZone, weekday: 'short', day: '2-digit', month: 'short' }).format(d);
+	const time = new Intl.DateTimeFormat(tag, { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
 	return `${day.replace(',', '')}, ${time}`;
 }
 
 export function formatMinutes(seconds: number): string {
-	const m = Math.round(seconds / 60);
-	return `${m} min`;
+	return t('time.minutes', { m: Math.round(seconds / 60) });
 }
 
 /** Milliseconds -> "07:42". Rounds up, so the display only reaches 00:00 when time is really up. */
@@ -69,7 +73,7 @@ export function formatRemaining(ms: number): string {
 	const h = Math.floor(total / 3600);
 	const m = Math.floor((total % 3600) / 60);
 	const s = total % 60;
-	if (h > 0) return `${h} h ${String(m).padStart(2, '0')} min`;
-	if (m > 0) return `${m} min ${String(s).padStart(2, '0')} s`;
-	return `${s} s`;
+	if (h > 0) return t('time.hoursMinutes', { h, m: String(m).padStart(2, '0') });
+	if (m > 0) return t('time.minutesSeconds', { m, s: String(s).padStart(2, '0') });
+	return t('time.seconds', { s });
 }

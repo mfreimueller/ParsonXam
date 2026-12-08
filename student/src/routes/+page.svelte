@@ -2,13 +2,17 @@
 	import { go, goForAttempt } from '#lib/nav.js';
 			import { onMount } from 'svelte';
 	import { api, ApiError } from '#lib/api.js';
+	import { errorMessage } from '#lib/errors.js';
 	import { loadAttempt } from '#lib/attempt.js';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import { t } from '#lib/i18n.svelte.js';
 	import { session, type Found } from '#lib/session.svelte.js';
 
 	let code = $state('');
-	let error = $state<string | null>(null);
+	// A function, so the text is looked up again (in the current language) every time it is shown.
+	let problem = $state<(() => string) | null>(null);
+	let notFound = $state(false);
 	let checking = $state(false);
 	let resuming = $state(session.token !== null);
 
@@ -33,17 +37,19 @@
 
 	function onInput(e: Event) {
 		code = format((e.currentTarget as HTMLInputElement).value);
-		error = null;
+		problem = null;
+		notFound = false;
 	}
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		if (code.replace('-', '').length < 6) {
-			error = 'Codes have 6 characters, like ABC-123.';
+			problem = () => t('join.tooShort');
 			return;
 		}
 		checking = true;
-		error = null;
+		problem = null;
+		notFound = false;
 		try {
 			const res = await api<Omit<Found, 'code'>>('/student/lookup', { method: 'POST', body: { code } });
 			session.setFound({ ...res, code });
@@ -56,7 +62,8 @@
 				session.setNotice({ examTitle: err.data.examTitle as string, closesAt: err.data.closesAt as string });
 				await go('/closed');
 			} else {
-				error = err instanceof ApiError && err.code === 'CODE_NOT_FOUND' ? 'notfound' : (err as Error).message;
+				notFound = err instanceof ApiError && err.code === 'CODE_NOT_FOUND';
+				problem = () => errorMessage(err);
 			}
 		} finally {
 			checking = false;
@@ -64,54 +71,54 @@
 	}
 </script>
 
-<svelte:head><title>Join · ParsonXam</title></svelte:head>
+<svelte:head><title>{t('join.title')} · ParsonXam</title></svelte:head>
 
 <Card>
 	{#if resuming}
-		<p class="muted" role="status">Looking for your exam…</p>
+		<p class="muted" role="status">{t('join.looking')}</p>
 	{:else}
 		<div class="head">
-			<h1>Join your revision</h1>
-			<p>Enter the code your teacher gave you.</p>
+			<h1>{t('join.heading')}</h1>
+			<p>{t('join.intro')}</p>
 		</div>
 		<form onsubmit={submit} novalidate>
 			<div class="field">
-				<label class="sr" for="code">Exam code</label>
+				<label class="sr" for="code">{t('join.codeLabel')}</label>
 				<input
 					id="code"
 					class="code"
-					class:bad={error !== null}
+					class:bad={problem !== null}
 					value={code}
 					oninput={onInput}
-					placeholder="ABC-123"
+					placeholder={t('join.codePlaceholder')}
 					autocomplete="off"
 					autocapitalize="characters"
 					autocorrect="off"
 					spellcheck="false"
 					enterkeyhint="go"
-					aria-invalid={error ? 'true' : undefined}
-					aria-describedby={error ? 'code-error' : undefined}
+					aria-invalid={problem ? 'true' : undefined}
+					aria-describedby={problem ? 'code-error' : undefined}
 				/>
-				{#if error}
+				{#if problem}
 					<p class="error" id="code-error" role="alert">
 						<span aria-hidden="true">⚠</span>
-						{error === 'notfound' ? 'We couldn’t find an exam with this code.' : error}
+						{problem()}
 					</p>
 				{/if}
 			</div>
-			<Button type="submit" block loading={checking}>Continue</Button>
+			<Button type="submit" block loading={checking}>{t('join.continue')}</Button>
 		</form>
-		{#if error === 'notfound'}
+		{#if notFound}
 			<div class="help">
-				<strong>Things to check</strong>
+				<strong>{t('join.checkTitle')}</strong>
 				<ul>
-					<li>The code has 6 characters, like ABC-123.</li>
-					<li>The letter O and the digit 0 look alike.</li>
-					<li>Still stuck? Ask your teacher for the code.</li>
+					<li>{t('join.check1')}</li>
+					<li>{t('join.check2')}</li>
+					<li>{t('join.check3')}</li>
 				</ul>
 			</div>
 		{/if}
-		<p class="hint">Codes look like ABC-123 and are not case-sensitive.</p>
+		<p class="hint">{t('join.hint')}</p>
 	{/if}
 </Card>
 

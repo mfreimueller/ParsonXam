@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { dndzone, setKeyboardDragTrigger } from 'svelte-dnd-action';
 	import type { Segment } from '#lib/attempt.js';
+	import { t } from '#lib/i18n.svelte.js';
 	import {
 		addToGap,
 		initBoard,
@@ -72,14 +73,10 @@
 	});
 </script>
 
-<p class="sr">
-	Tap a gap to select it, then tap a piece to put it there. Tap a placed piece to take it back. Or drag pieces into the gaps.
-	With a keyboard: focus a gap or piece, press Enter to place or return a piece, Space to pick it up and the arrow keys to
-	move it, and Alt with the left or right arrow to reorder pieces inside a gap.
-</p>
+<p class="sr">{t('template.help')}</p>
 
 <div class="layout">
-	<div class="code" role="group" aria-label="Code with gaps">
+	<div class="code" role="group" aria-label={t('template.code')}>
 		{#each lines as line}
 			<div class="line">
 				{#each line as seg}
@@ -93,7 +90,7 @@
 							class:selected={selected === g}
 							class:empty={board.gaps[g]?.length === 0}
 							role="group"
-							aria-label="Gap {g + 1}"
+							aria-label={t('template.gap', { n: g + 1 })}
 							data-testid="gap-{g}"
 							use:dndzone={zone(board.gaps[g] ?? [])}
 							onconsider={(e) => considerGap(g, e)}
@@ -105,7 +102,7 @@
 								<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 								<span
 									class="chip placed"
-									aria-label="{chip.text}, tap to take back"
+									aria-label={t('template.takeBack', { text: chip.text })}
 									onclick={(e) => {
 										e.stopPropagation();
 										selected = g;
@@ -124,12 +121,12 @@
 
 	<section class="pool-box" aria-labelledby="pool-title">
 		<header>
-			<h2 id="pool-title">Pieces</h2>
-			<span>∞ can be used more than once</span>
+			<h2 id="pool-title">{t('template.pieces')}</h2>
+			<span>{t('template.reusableNote')}</span>
 		</header>
 		<div
 			class="pool"
-			aria-label="Pieces"
+			aria-label={t('template.pieces')}
 			data-testid="pool"
 			use:dndzone={zone(board.pool)}
 			onconsider={considerPool}
@@ -139,7 +136,7 @@
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<span
 					class="chip"
-					aria-label={chip.reusable ? `${chip.text}, reusable` : chip.text}
+					aria-label={chip.reusable ? t('template.reusable', { text: chip.text }) : chip.text}
 					onclick={() => commit(addToGap(board, chip.id, selected))}
 					onkeydown={(e) => onPoolKey(e, chip)}
 				>

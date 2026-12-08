@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { t } from '#lib/i18n.svelte.js';
 	let { percent, size = 180 }: { percent: number; size?: number } = $props();
 	const stroke = 12;
 	const r = $derived((size - stroke) / 2);
 	const c = $derived(2 * Math.PI * r);
 </script>
 
-<div class="ring" style:width="{size}px" style:height="{size}px" role="img" aria-label="Score: {Math.round(percent)} percent">
+<div class="ring" style:width="{size}px" style:height="{size}px" role="img" aria-label={t('ring.label', { percent: Math.round(percent) })}>
 	<svg width={size} height={size} viewBox="0 0 {size} {size}" aria-hidden="true">
 		<circle cx={size / 2} cy={size / 2} {r} fill="none" stroke="var(--surface-alt)" stroke-width={stroke} />
 		<circle
@@ -22,7 +23,7 @@
 	</svg>
 	<div class="label">
 		<strong>{Math.round(percent)}%</strong>
-		<span>first result</span>
+		<span>{t('ring.caption')}</span>
 	</div>
 </div>
 

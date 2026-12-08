@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setLocale } from './i18n.svelte.js';
 import { formatCountdown, formatRemaining, formatDateTime, fromLocalInput, toLocalInput } from './time.js';
+
+// The tests assert the English wording; German has its own block below.
+beforeEach(() => setLocale('en'));
+afterEach(() => setLocale('en'));
 
 describe('school time conversion', () => {
 	it('reads Vienna summer time (UTC+2)', () => {
@@ -63,5 +68,24 @@ describe('formatRemaining', () => {
 	it('shows 0 s at or after the time', () => {
 		expect(formatRemaining(0)).toBe('0 s');
 		expect(formatRemaining(-3000)).toBe('0 s');
+	});
+});
+
+describe('German wording', () => {
+	it('formats dates with Austrian conventions', () => {
+		setLocale('de');
+		expect(formatDateTime('2026-10-17T10:00:00.000Z')).toBe('Sa. 17. Okt., 12:00');
+		expect(formatDateTime(null)).toBe('Nicht festgelegt');
+	});
+
+	it('writes durations in German', () => {
+		setLocale('de');
+		expect(formatRemaining((2 * 3600 + 13 * 60 + 30) * 1000)).toBe('2 Std. 13 Min.');
+		expect(formatRemaining((12 * 60 + 4) * 1000)).toBe('12 Min. 04 Sek.');
+		expect(formatRemaining(45_000)).toBe('45 Sek.');
+	});
+
+	it('takes an explicit locale too', () => {
+		expect(formatDateTime('2026-10-17T10:00:00.000Z', undefined, 'de')).toBe('Sa. 17. Okt., 12:00');
 	});
 });

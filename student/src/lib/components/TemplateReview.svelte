@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { ReviewSegment } from '#lib/attempt.js';
+	import { t } from '#lib/i18n.svelte.js';
 
 	interface Props {
 		lines: ReviewSegment[][];
@@ -12,7 +13,7 @@
 		seg.submitted.length === seg.expected.length && seg.submitted.every((s) => s.correct);
 </script>
 
-<div class="code" role="group" aria-label="Your answer with the solution">
+<div class="code" role="group" aria-label={t('review.code')}>
 	{#each lines as line}
 		<div class="line">
 			{#each line as seg}
@@ -20,18 +21,18 @@
 					<span class="fixed">{seg.text}</span>
 				{:else}
 					<span class="gap" class:right={right(seg)} class:wrong={!right(seg)}>
-						<span class="sr">{right(seg) ? 'correct' : 'wrong'}</span>
+						<span class="sr">{right(seg) ? t('review.correct') : t('review.wrong')}</span>
 						<span class="mine">
 							{#each seg.submitted as s}
 								<span class="chip" class:ok={s.correct} class:bad={!s.correct}>{s.text}<b aria-hidden="true">{s.correct ? '✓' : '✕'}</b></span>
 							{:else}
-								<span class="none">nothing</span>
+								<span class="none">{t('review.nothing')}</span>
 							{/each}
 						</span>
 						{#if !right(seg)}
 							<span class="expected">
-								<span class="label">expected{seg.anyOrder ? ' (any order)' : ''}</span>
-								{#each seg.expected as e}<span class="chip want">{e}</span>{:else}<span class="none">leave empty</span>{/each}
+								<span class="label">{seg.anyOrder ? t('review.expectedAnyOrder') : t('review.expected')}</span>
+								{#each seg.expected as e}<span class="chip want">{e}</span>{:else}<span class="none">{t('review.leaveEmpty')}</span>{/each}
 							</span>
 						{/if}
 					</span>
@@ -43,7 +44,7 @@
 </div>
 
 {#if redHerrings.length}
-	<p class="herrings">Red herrings (not part of the solution): {#each redHerrings as h, i}<code>{h}</code>{i < redHerrings.length - 1 ? ', ' : ''}{/each}</p>
+	<p class="herrings">{t('review.redHerrings')}{#each redHerrings as h, i}<code>{h}</code>{i < redHerrings.length - 1 ? ', ' : ''}{/each}</p>
 {/if}
 
 <style>

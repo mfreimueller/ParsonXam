@@ -3,6 +3,7 @@
 			import { onMount } from 'svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import { t } from '#lib/i18n.svelte.js';
 	import { session } from '#lib/session.svelte.js';
 	import { formatDateTime } from '#lib/time.js';
 
@@ -18,18 +19,16 @@
 	}
 </script>
 
-<svelte:head><title>This exam is over · ParsonXam</title></svelte:head>
+<svelte:head><title>{t('closed.title')} · ParsonXam</title></svelte:head>
 
 {#if notice}
 	<Card>
 		<div class="center">
 			<div class="icon warn" aria-hidden="true">⏲</div>
-			<h1>This exam is over</h1>
-			<p>
-				{notice.examTitle} ended on {formatDateTime(notice.closesAt ?? null)}. It can no longer be started.
-			</p>
+			<h1>{t('closed.title')}</h1>
+			<p>{t('closed.body', { exam: notice.examTitle, when: formatDateTime(notice.closesAt ?? null) })}</p>
 		</div>
-		<Button variant="secondary" block onclick={again}>{'Enter a different code'}</Button>
+		<Button variant="secondary" block onclick={again}>{t('notice.otherCode')}</Button>
 	</Card>
 {/if}
 

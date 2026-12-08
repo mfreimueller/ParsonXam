@@ -2,6 +2,8 @@ import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { session } from './session.svelte.js';
 
+export { errorMessage } from './errors.js';
+
 const API = import.meta.env.VITE_API_URL ?? '/api';
 
 export class ApiError extends Error {

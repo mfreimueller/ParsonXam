@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { api, ApiError } from '#lib/api.js';
+	import { errorMessage } from '#lib/errors.js';
 	import { isUntouched, loadAttempt, type Placed, type PuzzleState, type SavedState } from '#lib/attempt.js';
 	import { Autosaver, type SaveStatus } from '#lib/autosave.js';
 	import Button from '#lib/components/Button.svelte';
@@ -10,6 +11,7 @@
 	import TemplatePuzzle from '#lib/components/TemplatePuzzle.svelte';
 	import type { Gaps } from '#lib/template_state.js';
 	import { go, goForAttempt } from '#lib/nav.js';
+	import { t } from '#lib/i18n.svelte.js';
 	import { session } from '#lib/session.svelte.js';
 	import { formatCountdown } from '#lib/time.js';
 
@@ -19,7 +21,7 @@
 	let studentsIndent = $state(false);
 	let index = $state(0);
 	let loaded = $state(false);
-	let loadError = $state<string | null>(null);
+	let loadError = $state<(() => string) | null>(null);
 
 	let deadline = 0; // ms, server time
 	let offset = 0; // server clock minus this device's clock
@@ -29,7 +31,7 @@
 
 	let confirming = $state(false);
 	let submitting = $state(false);
-	let submitError = $state<string | null>(null);
+	let submitError = $state<(() => string) | null>(null);
 
 	let tick: ReturnType<typeof setInterval>;
 
@@ -56,7 +58,7 @@
 			tick = setInterval(update, 250);
 			loaded = true;
 		} catch (err) {
-			loadError = (err as Error).message;
+			loadError = () => errorMessage(err);
 		}
 		window.addEventListener('beforeunload', warn);
 		document.addEventListener('visibilitychange', onVisibility);
@@ -137,7 +139,7 @@
 			saver.stop();
 			await go('/done');
 		} catch (err) {
-			submitError = (err as Error).message;
+			submitError = () => errorMessage(err);
 		} finally {
 			submitting = false;
 		}
@@ -147,38 +149,38 @@
 	const low = $derived(remaining <= 60_000);
 </script>
 
-<svelte:head><title>Puzzle {index + 1} · ParsonXam</title></svelte:head>
+<svelte:head><title>{t('exam.title', { n: index + 1 })} · ParsonXam</title></svelte:head>
 
 {#if loaded && puzzle}
 	<div class="bar">
 		<Logo compact />
 		<div class="right">
 			<div class="meta">
-			<div class="progress" aria-label="Puzzle {index + 1} of {puzzles.length}">
-				<span class="label">Puzzle {index + 1} of {puzzles.length}</span>
+			<div class="progress" aria-label={t('exam.progress', { n: index + 1, total: puzzles.length })}>
+				<span class="label">{t('exam.progress', { n: index + 1, total: puzzles.length })}</span>
 				{#each puzzles as _, i}<span class="dot" class:now={i === index} class:done={i < index}></span>{/each}
 			</div>
 			<span class="save" class:offline={status === 'offline'} role="status">
-				{status === 'saved' ? 'Saved ✓' : status === 'saving' ? 'Saving…' : 'Offline – retrying…'}
+				{status === 'saved' ? t('exam.saved') : status === 'saving' ? t('exam.saving') : t('exam.offline')}
 			</span>
 			</div>
-			<div class="timer" class:low role="timer" aria-label="Time left">
+			<div class="timer" class:low role="timer" aria-label={t('exam.timeLeft')}>
 				<span aria-hidden="true">⏱</span>
 				<strong>{formatCountdown(remaining)}</strong>
 			</div>
-			<Button onclick={() => { submitError = null; confirming = true; }}>Submit exam</Button>
+			<Button onclick={() => { submitError = null; confirming = true; }}>{t('exam.submit')}</Button>
 		</div>
 	</div>
 
 	{#if low}
-		<p class="banner" role="alert">Less than a minute left – your answers are submitted automatically when time is up.</p>
+		<p class="banner" role="alert">{t('exam.lowTime')}</p>
 	{/if}
 
 	<main>
 		<div class="task">
-			<h1>Puzzle {index + 1}: {puzzle.title}</h1>
+			<h1>{t('exam.heading', { n: index + 1, title: puzzle.title })}</h1>
 			{#if puzzle.description}<p>{puzzle.description}</p>{/if}
-			{#if studentsIndent && puzzle.kind === 'lines'}<p class="tip">Use the ⇤ ⇥ buttons to indent each line.</p>{/if}
+			{#if studentsIndent && puzzle.kind === 'lines'}<p class="tip">{t('exam.indentTip')}</p>{/if}
 		</div>
 
 		{#key puzzle.id}
@@ -191,38 +193,38 @@
 
 		<div class="footer">
 			{#if index > 0}
-				<Button variant="secondary" onclick={() => show(index - 1)}>← Puzzle {index}</Button>
+				<Button variant="secondary" onclick={() => show(index - 1)}>{t('exam.prev', { n: index })}</Button>
 			{:else}<span></span>{/if}
 			{#if index < puzzles.length - 1}
-				<Button variant="secondary" onclick={() => show(index + 1)}>Puzzle {index + 2} →</Button>
+				<Button variant="secondary" onclick={() => show(index + 1)}>{t('exam.next', { n: index + 2 })}</Button>
 			{:else}
-				<Button onclick={() => { submitError = null; confirming = true; }}>Review and submit</Button>
+				<Button onclick={() => { submitError = null; confirming = true; }}>{t('exam.review')}</Button>
 			{/if}
 		</div>
 	</main>
 
-	<Dialog bind:open={confirming} title="Submit your exam?" width={460}>
+	<Dialog bind:open={confirming} title={t('exam.confirm.title')} width={460}>
 		<p class="confirm">
 			{#if untouched.length === 0}
-				You have placed pieces in all {puzzles.length} puzzles.
+				{t('exam.confirm.allFilled', { total: puzzles.length })}
 			{:else if untouched.length === 1}
-				Puzzle {puzzles.indexOf(untouched[0]!) + 1} is still empty.
+				{t('exam.confirm.oneEmpty', { n: puzzles.indexOf(untouched[0]!) + 1 })}
 			{:else}
-				{untouched.length} puzzles are still empty.
+				{t('exam.confirm.manyEmpty', { n: untouched.length })}
 			{/if}
-			Once you submit you can’t change your answers.
+			{t('exam.confirm.final')}
 		</p>
-		<p class="left">Time left <strong>{formatCountdown(remaining)}</strong></p>
-		{#if submitError}<p class="error" role="alert">{submitError}</p>{/if}
+		<p class="left">{t('exam.confirm.timeLeft')} <strong>{formatCountdown(remaining)}</strong></p>
+		{#if submitError}<p class="error" role="alert">{submitError()}</p>{/if}
 		<div class="buttons">
-			<Button variant="secondary" onclick={() => (confirming = false)}>Keep working</Button>
-			<Button loading={submitting} onclick={submit}>Yes, submit</Button>
+			<Button variant="secondary" onclick={() => (confirming = false)}>{t('exam.confirm.keep')}</Button>
+			<Button loading={submitting} onclick={submit}>{t('exam.confirm.yes')}</Button>
 		</div>
 	</Dialog>
 {:else if loadError}
-	<main><p class="error" role="alert">{loadError}</p><Button onclick={() => go('/')}>Back</Button></main>
+	<main><p class="error" role="alert">{loadError()}</p><Button onclick={() => go('/')}>{t('common.back')}</Button></main>
 {:else}
-	<main><p class="muted" role="status">Loading your exam…</p></main>
+	<main><p class="muted" role="status">{t('exam.loading')}</p></main>
 {/if}
 
 <style>

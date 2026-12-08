@@ -3,14 +3,16 @@
 	import { go, goForAttempt } from '#lib/nav.js';
 			import { onMount } from 'svelte';
 	import { api, ApiError } from '#lib/api.js';
+	import { errorMessage } from '#lib/errors.js';
 	import { loadAttempt, type AttemptView } from '#lib/attempt.js';
 	import Button from '#lib/components/Button.svelte';
 	import Card from '#lib/components/Card.svelte';
+	import { t } from '#lib/i18n.svelte.js';
 	import { session } from '#lib/session.svelte.js';
 	import { formatDateTime } from '#lib/time.js';
 
 	let view = $state<Extract<AttemptView, { status: 'joined' }> | null>(null);
-	let error = $state<string | null>(null);
+	let problem = $state<(() => string) | null>(null);
 	let starting = $state(false);
 
 	onMount(async () => {
@@ -24,16 +26,18 @@
 			}
 			view = v;
 		} catch (err) {
-			error = (err as Error).message;
+			problem = () => errorMessage(err);
 		}
 	});
+
+	const firstName = $derived(view?.studentName.split(' ')[0] ?? '');
 
 	const clock = (seconds: number) =>
 		`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 	async function start() {
 		starting = true;
-		error = null;
+		problem = null;
 		try {
 			await api('/student/start', { method: 'POST', body: {}, auth: true });
 			await go('/exam');
@@ -42,7 +46,7 @@
 				session.setNotice({ examTitle: view?.exam.title ?? '', closesAt: err.data.closesAt as string });
 				await go('/closed');
 			} else {
-				error = (err as Error).message;
+				problem = () => errorMessage(err);
 			}
 		} finally {
 			starting = false;
@@ -55,38 +59,38 @@
 	}
 </script>
 
-<svelte:head><title>Ready? · ParsonXam</title></svelte:head>
+<svelte:head><title>{t('ready.title')} · ParsonXam</title></svelte:head>
 
 <Card width={560}>
 	{#if view}
 		<div class="head">
-			<p class="hi">Hi {view.studentName.split(' ')[0]} 👋</p>
+			<p class="hi">{t('ready.hi', { name: firstName })}</p>
 			<h1>{view.exam.title}</h1>
 			{#if view.exam.instructions}<p class="instructions">{view.exam.instructions}</p>{/if}
 		</div>
 
 		<dl class="facts">
-			<div><dd>{view.exam.puzzleCount}</dd><dt>Puzzles</dt></div>
-			<div><dd>{clock(view.exam.timeLimitSeconds)}</dd><dt>Time limit</dt></div>
-			<div><dd class="small">{formatDateTime(view.exam.closesAt)}</dd><dt>Exam over</dt></div>
+			<div><dd>{view.exam.puzzleCount}</dd><dt>{t('ready.puzzles')}</dt></div>
+			<div><dd>{clock(view.exam.timeLimitSeconds)}</dd><dt>{t('ready.timeLimit')}</dt></div>
+			<div><dd class="small">{formatDateTime(view.exam.closesAt)}</dd><dt>{t('ready.examOver')}</dt></div>
 		</dl>
 
 		<ul class="rules">
-			<li>Drag the code pieces into the right order.</li>
-			<li>Some pieces do not belong – leave those out.</li>
-			{#if view.exam.studentsIndent}<li>Use the ⇤ ⇥ buttons to indent each line.</li>{/if}
-			<li>The timer starts as soon as you click “Take exam”.</li>
-			<li>When time runs out, your current answer is submitted automatically.</li>
+			<li>{t('ready.rule.drag')}</li>
+			<li>{t('ready.rule.redHerrings')}</li>
+			{#if view.exam.studentsIndent}<li>{t('ready.rule.indent')}</li>{/if}
+			<li>{t('ready.rule.timer')}</li>
+			<li>{t('ready.rule.auto')}</li>
 		</ul>
 
-		{#if error}<p class="error" role="alert">{error}</p>{/if}
-		<Button block loading={starting} onclick={start}>Take exam</Button>
-		<button class="link" onclick={notMe}>Not {view.studentName.split(' ')[0]}? Start over</button>
-	{:else if error}
-		<p class="error" role="alert">{error}</p>
-		<Button variant="secondary" block href={resolve('/')}>Back</Button>
+		{#if problem}<p class="error" role="alert">{problem()}</p>{/if}
+		<Button block loading={starting} onclick={start}>{t('ready.start')}</Button>
+		<button class="link" onclick={notMe}>{t('ready.notMe', { name: firstName })}</button>
+	{:else if problem}
+		<p class="error" role="alert">{problem()}</p>
+		<Button variant="secondary" block href={resolve('/')}>{t('common.back')}</Button>
 	{:else}
-		<p class="muted" role="status">Loading…</p>
+		<p class="muted" role="status">{t('common.loading')}</p>
 	{/if}
 </Card>
 

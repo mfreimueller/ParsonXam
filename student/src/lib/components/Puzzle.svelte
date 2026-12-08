@@ -3,6 +3,7 @@
 	import { flip } from 'svelte/animate';
 	import { dragHandle, dragHandleZone, setKeyboardDragTrigger } from 'svelte-dnd-action';
 	import type { Piece, Placed } from '#lib/attempt.js';
+	import { t } from '#lib/i18n.svelte.js';
 
 	interface Props {
 		pieces: Piece[];
@@ -112,7 +113,7 @@
 </script>
 
 {#snippet inner(item: Item, inSolution: boolean, position: number)}
-	<span class="grip" use:dragHandle aria-label="{item.code}{inSolution ? `, position ${position}` : ''}, drag handle">
+	<span class="grip" use:dragHandle aria-label={inSolution ? t('puzzle.gripPos', { code: item.code, n: position }) : t('puzzle.grip', { code: item.code })}>
 		<svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
 			<g fill="currentColor">
 				<circle cx="3" cy="3" r="1.5" /><circle cx="9" cy="3" r="1.5" />
@@ -124,27 +125,24 @@
 	<span class="code" style:padding-left="{!studentsIndent || inSolution ? item.indent * 24 : 0}px">{item.code}</span>
 	{#if studentsIndent && inSolution && !disabled}
 		<span class="indent">
-			<button type="button" aria-label="Indent less" disabled={item.indent === 0} onclick={(e) => { e.stopPropagation(); shift(item, -1); }}>⇤</button>
-			<button type="button" aria-label="Indent more" disabled={item.indent === MAX_INDENT} onclick={(e) => { e.stopPropagation(); shift(item, 1); }}>⇥</button>
+			<button type="button" aria-label={t('puzzle.indentLess')} disabled={item.indent === 0} onclick={(e) => { e.stopPropagation(); shift(item, -1); }}>⇤</button>
+			<button type="button" aria-label={t('puzzle.indentMore')} disabled={item.indent === MAX_INDENT} onclick={(e) => { e.stopPropagation(); shift(item, 1); }}>⇥</button>
 		</span>
 	{/if}
 {/snippet}
 
-<p class="sr" id="dnd-help">
-	Drag a piece by its handle, or tap it to move it between the lists. With a keyboard: focus a handle, press Space to pick
-	a piece up, use the arrow keys to move it, Space to drop it, or Enter to move it to the other list.
-</p>
+<p class="sr" id="dnd-help">{t('puzzle.help')}</p>
 
 <div class="columns">
 	<section class="column" aria-labelledby="pool-title">
 		<header>
-			<h2 id="pool-title">Pieces</h2>
-			<span>{real(pool).length} left</span>
+			<h2 id="pool-title">{t('puzzle.pieces')}</h2>
+			<span>{t('puzzle.left', { n: real(pool).length })}</span>
 		</header>
 		<div
 			class="zone pool"
 			class:empty={pool.length === 0}
-			aria-label="Pieces"
+			aria-label={t('puzzle.pieces')}
 			data-testid="pool"
 			use:dragHandleZone={zoneOptions(pool)}
 			onconsider={considerPool}
@@ -168,13 +166,13 @@
 
 	<section class="column mine" aria-labelledby="solution-title">
 		<header>
-			<h2 id="solution-title">Your solution</h2>
-			<span>{real(solution).length} placed</span>
+			<h2 id="solution-title">{t('puzzle.solution')}</h2>
+			<span>{t('puzzle.placed', { n: real(solution).length })}</span>
 		</header>
 		<div
 			class="zone solution"
 			class:empty={solution.length === 0}
-			aria-label="Your solution"
+			aria-label={t('puzzle.solution')}
 			data-testid="solution"
 			use:dragHandleZone={zoneOptions(solution)}
 			onconsider={considerSolution}
